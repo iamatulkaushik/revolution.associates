@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from Sapp.app import owners as owners_views
 from Sapp.app.audit_trail import audit_log_list, audit_log_detail
 urlpatterns = [
     # Renamed to sapp_* — 'login'/'logout'/'dashboard' collided with the
@@ -17,6 +18,10 @@ urlpatterns = [
     path('company/quick/', views.quick_company, name="quick_company"),
     path('company/alter/<int:company_id>/', views.alter_company, name="alter_company"),
     path('company/<int:company_id>/assign-owner/', views.assign_company_owner, name="assign_company_owner"),
+    path('owners/', owners_views.list_owners, name="list_owners"),
+    path('owners/<int:owner_id>/edit/', owners_views.edit_owner, name="edit_owner"),
+    path('owners/<int:owner_id>/toggle/', owners_views.toggle_owner, name="toggle_owner"),
+    path('owners/<int:owner_id>/reset-password/', owners_views.reset_owner_password, name="reset_owner_password"),
     path('company/shut/<int:company_id>/', views.shut_company, name="shut_company"),
     path('get_districts/<int:state_id>/', views.get_districts, name="get_districts"),
     

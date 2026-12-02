@@ -372,9 +372,9 @@ def list_epf_ecr(request):
         'cells': [f'{r.salary_month}/{r.salary_year}', r.total_members, r.total_epf_wages,
                   r.total_contribution, r.trrn or '—', r.get_filing_status_display()],
         'actions': [
-            {'url': reverse('alter_epf_ecr', args=[r.ecr_id]), 'label': 'Edit', 'css': 'edit'},
-            {'url': reverse('download_ecr_text', args=[r.ecr_id]), 'label': 'ECR .txt', 'css': 'download'},
-            {'url': reverse('download_epf_challan', args=[r.ecr_id]), 'label': 'Challan PDF', 'css': 'download'},
+            {'url': reverse('alter_epf_ecr', args=[r.ecr_id]), 'label': '', 'css': 'edit'},
+            {'url': reverse('download_ecr_text', args=[r.ecr_id]), 'label': '', 'css': 'downloadtxt'},
+            {'url': reverse('download_epf_challan', args=[r.ecr_id]), 'label': '', 'css': 'epfpdf'},
         ],
     } for r in records]
     return render(request, 'Aapp/generic/list.html', {

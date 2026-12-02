@@ -817,8 +817,8 @@ def delete_salary_batch(request, batch_id):
         messages.error(request, 'Salary batch not found.')
         return redirect('salary_dashboard')
 
-    if batch.status == 'APPROVED':
-        messages.warning(request, 'Cannot delete an approved batch.')
+    if batch.status not in ('DRAFT', 'PROCESSED'):
+        messages.warning(request, 'Cannot delete an approved or paid batch.')
         return redirect('view_salary_batch', batch_id=batch.id)
 
     if request.method == 'POST':

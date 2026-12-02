@@ -9,6 +9,7 @@ Capp/context_processors.py
 """
 from django.urls import NoReverseMatch, reverse
 from django.utils.functional import SimpleLazyObject
+from django.utils.text import slugify
 
 from Capp.access import has_perm
 from revolution.app.plan_gate import has_feature
@@ -26,7 +27,7 @@ def _sources():
 def _url(entry):
     try:
         return reverse(entry['url_name'], kwargs=entry.get('kwargs'))
-    except NoReverseMatch:
+    except (NoReverseMatch, KeyError):
         return None                                 # a track's URL not merged yet: hide, never crash
 
 
@@ -41,19 +42,21 @@ def _visible(entry, request):
 
 
 def build_nav(request):
+    """Menu for this request. Tolerant on purpose: an entry that breaks the schema (no id, no
+    label) is repaired or skipped. The schema test in the gate is what flags it, not a 500."""
     groups = []
-    for g in _sources():
-        if not _visible(g, request):
+    for n, g in enumerate(_sources()):
+        label = g.get('label')
+        if not label or not _visible(g, request):
             continue
+        gid = g.get('id') or f'x{n}-' + slugify(label)
         if 'items' in g:
             items = [{'label': i['label'], 'url': _url(i)} for i in g['items']
-                     if _visible(i, request) and _url(i)]
+                     if i.get('label') and _visible(i, request) and _url(i)]
             if items:
-                groups.append({'id': g['id'], 'label': g['label'], 'css': g.get('css', ''),
-                               'items': items})
+                groups.append({'id': gid, 'label': label, 'css': g.get('css', ''), 'items': items})
         elif _url(g):
-            groups.append({'id': g['id'], 'label': g['label'], 'css': g.get('css', ''),
-                           'url': _url(g)})
+            groups.append({'id': gid, 'label': label, 'css': g.get('css', ''), 'url': _url(g)})
     return groups
 
 

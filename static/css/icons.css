@@ -24,7 +24,7 @@
 .employees:before,.attandance:before,.profile:before,.logout:before,
 .branches:before, .designations:before, .allEmployees:before, .addEmployee:before, .bulkEmployee:before,
 .listAttandance:before, .addAttandance:before, .bulkAttandance:before, .overtime:before,
-.action-edit, .action-delete,
+.action-edit, .action-delete, .downloadtxt, .downloadxls, .epfpdf, .esipdf, .markfiled,
 .wages:before, .salaryprocess:before, .nomination:before, .nominationfamily:before, .reports:before, .settings:before, .help:before, .about:before
 {
     font-family: 'Infinitude';
@@ -57,6 +57,12 @@
 .profile:before          { content: 'ţ'; }
 .logout:before            { content: 'Р'; }
 
+
+.downloadtxt:before{content:'Ć';}
+.downloadxls:before{content:'Ć';}
+.epfpdf:before{content:'Ǎ';}
+.esipdf:before{content:'Ǎ';}
+.markfiled:before{content:'Ĉ';}
 .nomination:before{content:'ȥ';}
 .nominationfamily:before{content:'ȥ';}
 .wages:before{content:'ɒ';}

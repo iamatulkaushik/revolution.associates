@@ -1,80 +1,84 @@
-# INVENTORY — AI-2 D0 (Checkpoint C1)
-Read-only study of Aapp at `main` @ `09d35b0`. **No code extracted yet. Awaiting owner approval.**
-Legend: **Pure** = takes model/args, no `request`. **Req** = reads `request` (session company, messages, redirect). Plan: **CALL** = use as is; **EXTRACT** = move logic to `Aapp/app/services/` (new file), old view calls it, golden test; **NEW** = nothing in Aapp, build in `Capp/direct/`.
+# INVENTORY — reusable Aapp code (checkpoint C1)
+Read-only study of `Aapp/app/*` against the plan. Written by AI-1 to unblock AI-2 and AI-3. Branch state: `capp_upgrades`.
+"Pure" = takes model objects, no `request`. "Bound" = reads `request`/session or returns a response.
 
-## 1. The one finding that shapes everything
-Every Aapp view resolves the company with `request.session['selected_company_id']` (`_get_selected_company` / per-module `_company`). Capp must use `request.owned_company`. So **no Aapp view can be called from Capp as is**. Pure helpers can be called directly; view-bound logic must be extracted (Principle 2b). I will **not** set the Aapp session key from Capp (it would leak Aapp state across portals).
+## Risks found (read these first)
+| ID | Finding | Effect on the plan |
+|---|---|---|
+| **R1** | **Nothing in Aapp ever sets `salary_processing.status = 'PAID'`.** Statuses actually used: `DRAFT → PROCESSED → APPROVED`. Guards in `process_salary_batch`, `delete_salary_batch`, `edit_salary_slip` test only `== 'APPROVED'`. | (a) A PAID status written by Capp would unlock edit/delete/reprocess in Aapp. **Never write PAID**; track payment in a Capp table. (b) "Finalized" = `APPROVED`. (c) The mode-change guard must not wait for PAID: AI-1 fixed it to block only `DRAFT`/`PROCESSED`. |
+| **R2** | `process_salary_batch` deletes **all** slips of the batch and rebuilds them. Manual slip edits (`edit_salary_slip`: bonus, fines, ad-hoc deductions) are lost on reprocess. | Capp reprocess screen must warn and list slips with manual edits before running. |
+| **R3** | Batch lifecycle (`create/process/approve/delete`) is Bound and uses `_get_selected_company(request)` from the session. | Extract pure services (rule in master plan section 3) with golden tests. |
+| **R4** | **PARTLY DONE (ESI challan, ESI upload, ECR text, EPF challan):** extracted to `Aapp/app/services/statutory_files.py`; Aapp views call it; Capp serves the same files to DIRECT companies (`Capp/entry/statutory_downloads.py`). Golden tests in `Capp/tests_statutory_files.py`. A Direct company creates the month's ECR record from payroll with Aapp's own `_compute_epf_ecr_totals` (`capp_ent_ecr_create`). Entering the challan number, date and TRRN after paying belongs to AI-2's challan payment register. LWF, PoW, and the registers still wait for register verification. Original finding: | Challan and return generators are Bound views keyed by **record ids** (`ecr_id`, `lwf_id`, `return_id`, `factory_id`...) that associates create in Aapp. ESI generators are keyed by month/year. | DIRECT companies need Capp screens that create those records, or the generators need a month/year entry point. Decide per generator at C1. |
+| **R5** | `StatutoryReturnTracker` (Aapp) already is the compliance calendar with filing status, due date, acknowledgement number. Capp has a read-only view. | AI-2 D5 reuses it (write access). Do not build a second calendar. |
+| **R6** | `FnFSettlement` (model + create/view/finalize/download) already exists. | AI-2 D6 wraps it. |
+| **R7** | Capp invoicing (`Capp/invoicing.py`) accepts slips of any batch status. | Open question for the owner: invoices only from `APPROVED` batches? |
 
-## 2. Reusable as is (pure, CALL)
-| File | Name | Signature | Pure | Req | Plan |
-|---|---|---|---|---|---|
-| `statutory_gates.py` | `get_company_gates` | `(company) -> dict` | yes | no | CALL (single source) |
-| | `labour_required`, `lwf_allowed`, `shop_act_required` | `(gates, feature_name='')` | yes | no | CALL |
-| `salary_processing.py` | `calculate_employee_salary` | `(employee_obj, desig, month, year, company=None) -> dict` | yes | no | CALL |
-| `salary_pdf.py` | `salary_slip_pdf` | `(salary_slip_obj) -> bytes` | yes | no | CALL |
-| | `salary_sheet_pdf` | `(company, month, year) -> bytes` | yes | no | CALL (AI-3 owns the download screens) |
-| | `salary_abstract_pdf` | `(company, month, year) -> bytes` | yes | no | CALL (AI-3) |
-| `pt_schedule.py` | `pt_schedule_pdf` | `(company, month, year) -> bytes` | yes | no | CALL (D3 PT) |
-| `statutory/wages_act.py` | `grand_total_pdf`, `wages_register_pdf`, `form_x_wages_register_pdf` | `(company, slips, month, year) -> bytes` | yes | no | CALL (D5) |
-| | `wages_slip_pdf` | `(company, slip) -> bytes` | yes | no | CALL (D5) |
-| `fnf_settlement.py` | `FnFSettlement.compute()` | method | yes | no | CALL (D6) |
-| `fnf_pdf.py` | `fnf_settlement_pdf(settlement)`, `fnf_certificate_pdf(settlement, cert_type)` | | yes | no | CALL (D6) |
-| `ecr_generator.py` | `_member_lines(company, month, year)` | `-> (lines, skipped)` | yes | no | CALL (private name; see risks) |
-| | `ecr_member_figures(...)` | | yes | no | CALL |
-| `epf_esi.py` | `_compute_epf_ecr_totals(company, month, year)` | `-> dict` | yes | no | CALL (private name) |
-| `esi_generator.py` | `_esi_slips(company, month, year)` | | yes | no | CALL |
-| `pdf_engine.py` | `build_pdf`, `doc_styles`, `kv_table`, `INR`, `section_divider` | | yes | no | CALL |
-| `batch_job.py` | `BatchJob` model; `tasks.queue_bulk_*` | `(company_id, month, year, requested_by_id)` | yes | no | CALL for bulk PDFs |
+## 1. Payroll batch — `Aapp/app/salary_processing.py` (AI-2)
+| Function | Pure? | Plan |
+|---|---|---|
+| `calculate_employee_salary(employee_obj, desig, month, year, company=None)` | **pure** | Call directly. |
+| `_calculate_pf/_esi/_labour_welfare/_pt/_overtime`, `_get_attendance_summary`, `_get_working_days` | pure (private) | Do not call; they are inside the calculator. |
+| `create_salary_batch(request)` | Bound | Extract `create_batch(company, month, year, user)`; original view calls it. |
+| `process_salary_batch(request, batch_id)` | Bound (atomic; delete+rebuild slips) | Extract `process_batch(company, batch, user)` returning counts and error rows. Golden test: identical slips and totals. |
+| `approve_salary_batch(request, batch_id)` | Bound; only `PROCESSED → APPROVED` | Extract `approve_batch(batch, user)`. |
+| `delete_salary_batch(request, batch_id)` | Bound; blocks APPROVED | Extract `delete_batch(batch)`. |
+| `edit_salary_slip` | Bound | Not needed for DIRECT v1. |
+| `export_salary_register`, `export_bank_advice` | Bound | Reuse output via wrapper if wanted; Capp already has its own bank file (`Capp/bank_export.py`). |
+| `pf_report`, `esi_report`, `wages_register_report_pdf`, `wages_slip_bulk_pdf`, `grand_total_report_pdf`, `form_x_wages_register_report_pdf` | Bound | AI-3 E4 wraps through the pure PDF builders below. |
 
-## 3. Models I will read/write (no copies)
-`salary_processing` (batch; `status` DRAFT/PROCESSED/APPROVED/PAID; unique company+month+year), `salary_slip`, `employee`, `designation`, `company_statury` (table `sa_company_statury`), `EpfMonthlyEcr`, `EsiContributionReturn`, `LabourWelfareFundContribution`, `FnFSettlement`, `BatchJob`.
+## 2. Salary PDFs — `Aapp/app/salary_pdf.py`, `pdf_views.py` (AI-3)
+| Function | Pure? | Plan |
+|---|---|---|
+| `salary_slip_pdf(rec)` | **pure** → bytes | Call directly. Capp already does for single slips. |
+| `salary_sheet_pdf(company, month, year)` | **pure** | Call directly. |
+| `salary_abstract_pdf(company, month, year)` | **pure** | Call directly. |
+| `download_all_slips(request, month, year)`, `email_all_slips`, `email_salary_slip` | Bound | Bulk zip and email go through `BatchJob` (`batch_job_views.py`: status page, JSON, download). Reuse the job, wrap in Capp views. |
+| `send_payslip_email(rec)`, `send_bulk_payslip_emails(company, month, year)` | **pure** | Reuse for email (optional). |
+| `download_company_profile`, `download_letterhead_doc` | Bound | Already used by Capp. |
 
-## 4. View-bound logic to EXTRACT (needs your approval)
-| File | View today | Logic to pull out | Proposed service function | Golden test |
-|---|---|---|---|---|
-| `salary_processing.py` | `create_salary_batch` | get-or-create batch | `services/payroll_batch.py::create_batch(company, month, year, user)` | same fixture, same row |
-| | `process_salary_batch` (POST body) | delete slips, loop employees, totals, status PROCESSED | `process_batch(batch, company, username) -> (processed, skipped, error_rows)` | slips and totals value-identical |
-| | `approve_salary_batch` | PROCESSED→APPROVED | `approve_batch(batch, username)` | status and timestamps |
-| | `delete_salary_batch` | delete guard | `delete_batch(batch)` | |
-| `epf_esi.py` | `add_epf_ecr` | duplicate check + create ECR | `services/statutory_returns.py::create_epf_ecr(company, month, year, user)` | |
-| `ecr_generator.py` | `download_ecr_text`, `download_epf_challan` | text build, PDF build | `build_ecr_text(company, ecr)`, `build_epf_challan_pdf(company, ecr)` | byte-identical |
-| `esi_generator.py` | `download_esi_monthly_challan`, `_upload` | PDF and xlsx build | `build_esi_challan_pdf(company, month, year)`, `build_esi_upload_xlsx(...)` | byte-identical |
-| `lwf_generator.py` | `download_lwf_challan` | PDF build | `build_lwf_challan_pdf(company, rec)` | byte-identical |
-| `salary_processing.py` | `export_bank_advice` | file build | skip: Capp already has `Capp/bank_export.py` / `bank_views.py` | n/a |
-| `fnf_settlement.py` | list/create/finalize | create+compute, finalize | `services/fnf.py::create_settlement`, `finalize_settlement` (D6 only) | |
+## 3. Statutory files (AI-3 downloads; AI-2 registers)
+| Generator | Entry | Pure helper available | Note |
+|---|---|---|---|
+| `ecr_generator.py` | `download_ecr_text(request, ecr_id)`, `download_epf_challan(request, ecr_id)` | `_member_lines(company, month, year)`, `ecr_member_figures(...)` | Needs an ECR **record**. |
+| `esi_generator.py` | `download_esi_monthly_challan(request, month, year)`, `download_esi_monthly_upload(...)` | `_esi_slips(company, month, year)`, `_ceil_rupee` | Month/year keyed. ESIC rounds up here only. Fail-closed message when no ESI data. |
+| `lwf_generator.py` | `download_lwf_challan(request, lwf_id)` | none | Record keyed. |
+| `pow_generator.py` | `download_pow_return(request, return_id)` | none | Record keyed. |
+| `phase2_generator.py` | min wages return, bonus return, set on/off, fines/deductions/OT/bonus registers | `_period_picker` | Mixed: records and month/year. |
+| `phase3_generator.py` | factory certificate, annual return, registers, leave wages | none | Factory-act; gate by `get_company_gates`. |
+| `phase4_generator.py` | contract labour registration, cards, returns | none | Contractor records. |
+| `phase5_generator.py` | gratuity/EPF/ESI nomination registers, notices, Form 24Q | none | Mixed. |
+Gating: `statutory_gates.get_company_gates(company)` → dict with `epf`, `esi`, `labour`, shop-act flags (+ `lwf_allowed`, `labour_required`, `shop_act_required`). Every download wrapper must call it first (fail-closed).
+**Decision for C1 review:** v1 covers ECR, ESI, LWF, PT and the four month/year registers. Other generators are phase 2.
 
-Other generators (phase2–5, pow) follow the same shape (`@login_required` + session company + build PDF); extract only the ones D5 exposes, after you pick them (question 4).
+## 4. Attendance — `Aapp/app/attandance.py` (AI-3)
+Models `attendance`, `MinimumWagesOvertimeRegister`; forms `AttendanceForm`. Views (Bound, session company): `list_attendance`, `add_attendance`, `update_attendance`, `bulk_attendance`, `delete_attendance`, `download_attendance_template`, `bulk_excel_upload_Attandance`, overtime register CRUD.
+Plan: write through the **models and forms**, not the views. Reuse `bulk_excel_upload_Attandance` parsing rules for the ATT import. The month grid (E2) saves rows with `attendance` objects exactly as the add/bulk views do. Confirm the unique key per employee/day at C1.
 
-## 5. Gaps and risks found (need your decision)
-1. **`PAID` is never set anywhere in Aapp.** The status exists, nothing moves a batch to it. D2 "mark paid" is NEW code in `Capp/direct/`. ASSOCIATE-mode download (APPROVED or PAID) is unaffected.
-2. **`process_salary_batch` only blocks APPROVED.** A PAID batch could be reprocessed (slips deleted and rebuilt). `delete_salary_batch` likewise blocks only APPROVED. Aapp stays untouched (Principle 2); my Capp wrapper will block PAID and APPROVED. Say if you want Aapp fixed separately.
-3. **No reopen in Aapp.** D2 reopen (PROCESSED→DRAFT) is NEW. Master plan D7 says reopen DRAFT/PROCESSED only, so APPROVED stays irreversible.
-4. **Gate not applied in generators.** `_member_lines` filters on UAN, `_esi_slips` on ESIC number; neither checks `get_company_gates()`. D3 must check the gate in Capp before offering or generating (fail-closed). LWF already checks.
-5. **`require_feature` reads `request.selected_company`** (plan feature gating), which Capp never sets. Capp must not depend on it. D5 reports gated by Aapp plan features (`min_wages`, `bonus_act`, `payment_of_wages`, `overtime`) need `has_feature(company, feature)` called directly. Confirm that plan-feature gating should apply in Capp.
-6. **Private helpers** (`_member_lines`, `_compute_epf_ecr_totals`, `_esi_slips`) are underscore-named. Calling them is safe today but could be renamed. Extraction into services removes the risk.
-7. **Statutory model:** `company_statury` has `unique_together` over 7 fields; `epfo` max 15, `esic` max 17 characters. D1 validation: EPFO 15, ESIC 17 characters, PT/GST/shop act ≤15. There may be several rows per company; `get_company_gates` uses `.first()`. D1 will edit that same first row (create one if none).
-8. **Gate source for income tax** is `company.tan`, a Company field, not `company_statury`. D1 edits `company_statury` only; TAN stays in the Sapp company master.
-9. **ESIC rounding:** challan ceil per slip lives in `esi_generator.py` and stays there (challan file only), consistent with plan section 2.
-10. **Environment:** Django is not installed in this session, so I cannot run tests here. Golden tests and the 38 contract tests must be run by you locally until that changes.
+## 5. Loans and advances — `Aapp/app/loans_advances.py` (AI-3)
+Models `Loan`, `Advance` (base `LoanAdvanceBase`), forms `LoanForm`, `AdvanceForm`. Pure helpers: `get_total_loan_deduction_for_month(employee_obj, month, year)`, `get_total_advance_deduction_for_month(...)`, `mark_completed_if_schedule_ended(month, year)`. PDF: `loan_schedule_pdf.py`.
+Plan: Capp create/alter views reuse the forms and save the same models; schedule generation stays inside the model/base class. Golden test: same inputs, same schedule.
+Note: Capp billing deductions (`EmployeeDeduction`) are a separate feature; do not merge.
 
-## 6. Questions for you (C1)
-1. Approve the extraction list in section 4? (Reply "approve all" or strike items.)
-2. Reprocess/delete guard (risk 2): Capp-side block only, or also fix Aapp?
-3. Reopen from APPROVED: keep irreversible (default) or allow back to PROCESSED?
-4. D5 reports: which of phase2–5 / pow / wages-act reports should DIRECT companies see? Default: wages-act reports (grand total, wages register, wages slip, Form X), fines, deductions and OT registers, PT schedule.
-5. Plan-feature gating in Capp (risk 5): apply Aapp plan features, or ignore them for DIRECT companies?
+## 6. Compliance and exit (AI-2)
+| Item | Plan |
+|---|---|
+| `StatutoryReturnTracker` + `compliance_dashboard`, `list_compliance_items`, `add_compliance_item`, `alter_compliance_item`, `mark_compliance_filed`, `seed_compliance_calendar`, `seed_pt_compliance_item(company, state, year)` (pure) | D5: write access for DIRECT owners over the same model. |
+| `FnFSettlement`, `create_fnf_settlement`, `finalize_fnf_settlement`, `download_fnf_settlement`, `download_fnf_certificate`, `fnf_pdf.py` | D6 wrapper (stretch). |
+| `statutory/` (`common.py`, `wages_act.py`, `factory_act.py`, `shop_act.py`) | Read for rules; not called directly. |
 
-## 7. C1 decisions (owner, 22-11-2026)
-1. **Extraction list (section 4): approved.** Mark-paid, reopen and every new DIRECT screen are new Capp code (the company runs payroll itself).
-2. **Approved batch is locked.** Reprocess and delete are blocked in Capp once a batch is APPROVED (or PAID). Only a Sapp superadmin can move a batch back from APPROVED, and must give a reason.
-   - **Needs AI-1 / owner action:** Sapp screens are AI-1's files. AI-2 will not edit Sapp. Request for AI-1: a superadmin-only Sapp screen "Change batch status" (batch, new status, mandatory reason), writing the reason, old and new status, user and time to an audit row. AI-2 only reads `status`, so no contract change.
-   - Capp reopen from APPROVED does not exist (irreversible in Capp). Reopen PROCESSED to DRAFT stays in Capp.
-3. **D5 report list:** default list approved (wages-act reports, fines, deductions, OT registers, PT schedule).
-4. **Gates:** statutory registration decides deduction and availability. EPF number on file = EPF deduction and ECR; no number = none. Same for ESIC, Labour (LWF needs Shop Act too), Shop Act, PT, TAN. This is the existing `get_company_gates()` rule. D3 applies it before offering any file. Aapp plan-feature gating (`require_feature`) is **not** applied in Capp.
-5. **Final check before finalize:** the D4 month-end checklist is the last step of the batch flow and is shown on the Finalize confirmation page, so the owner can review attendance, loans, gates, batch totals and challans before approving.
+## 7. Approvals requested at C1 (owner)
+1. R1: confirm "finalized = `APPROVED`" and payment tracked only in a Capp table.
+2. R4: v1 generator list in section 3.
+3. R7: invoices only from `APPROVED` batches? (AI-1 recommends yes.)
+4. Extraction permission: new files under `Aapp/app/services/` plus a one-line call from each original view, each with a golden test.
 
-## 8. C1 answers, round 2 (owner, 22-11-2026)
-- **D5 reports:** default list **plus** any other Aapp return the company needs per its statutory registrations (shown only when the registration is on file, via `get_company_gates()`). AI-2 will list the extra returns in the D5 handoff for confirmation before building them.
-- **Final check:** the checklist is shown on the Finalize confirmation page, before approval.
-- **Sapp "change approved batch status" screen:** AI-1 builds it. AI-2 stays out of Sapp.
-- **Plan gating:** statutory gates only; no Aapp `require_feature` in Capp.
+## Added during AI-3 work
+| ID | Finding | Effect |
+|---|---|---|
+| **R8** | **RESOLVED (verified from the repo, latest main):** `Aapp.app.batch_job.BatchJob` is the only Aapp/Sapp model with no migration. Fixed: registered in `Aapp/models.py` and migration `Aapp/migrations/0002_batchjob.py`. Guard test `MigrationCoverage` fails if any model lacks a migration. Original finding: `BatchJob` is not imported at startup, so Django does not register it. `makemigrations` therefore does not see it. In a fresh database its table can be missing (a test database lacked `Aapp_batchjob`). It only loads when Aapp URLs import `batch_job_views`. | Capp does **not** use `BatchJob`. Instant all-slips PDF is capped at 150 slips (copper limit). A background bulk file waits until the owner confirms the production table exists. If it does not, Aapp's own bulk-slip feature is broken in fresh deployments. |
+
+| **R9** | Aapp attendance is a **monthly summary row per employee** (`working_days`, `work_pay`, `holidays`, four leave types, `overtime_hours`, `ordinary_rate`). Paid days = `working_days + work_pay`. With no row, payroll assumes a full Mon-Sat month. | The plan's "employees × days with codes" grid was wrong. E2 is a monthly summary grid; the grid shows who has no entry. |
+| **R10** | **FIXED + regression-tested (`Capp/tests_aapp_fixes.py`):** Aapp `create_loan` / `alter_loan` (and the advance twins) restrict the employee dropdown only on GET. A POST can name an employee of another company. | Security fix in Aapp pending owner approval. Capp scopes the list always. |
+| **R11** | **DONE:** bank files and formats gated on Gold; loans and overtime gated. `FEATURE_MIN_PLAN` makes `bank_file` a Gold feature, `overtime`, `lwf`, `loans` Silver. Capp's bank payment page has no plan check. | Owner decides whether to gate it. Loans and overtime are gated in Capp. |
+| **R14** | Owner assignment (`assign_company_owner`, alter-company owner box) referenced `owner_id`, `get_status_display` and suspension fields that `Capp.CompanyOwnerProfile` no longer has, so assigning an owner always failed. **Fixed:** `Sapp/app/owners.py` and the *Company Owners* screens. Also fixed: `alter_company` crashed on an invalid POST (owner variables only set on GET). | Owners can be created, edited, suspended and reset from Sapp. |
+| **R12** | **RESOLVED:** OT column is hours (owner). Import ticks it by default and ignores it on plans without overtime. **Open money difference:** the owner's OT paysheet pays 40 hours (half of the 80 on the ATT sheet) at ₹150, where ₹150 = double of 18000/30/8. Aapp pays every OT hour at double the hourly rate from designation *basic* (15221 gives 126.84 an hour). So 80 hours imported = 80 x 126.84 = ₹10,147, and 40 hours = ₹5,073, against the owner's ₹6,000. The import preview shows this amount before confirming. Owner's ATT sheet: summary columns ATT, AB, H, TATT, OT; day cells blank in the sample; OT shows 80 but the OT bill used 40 hours. | Import uses ID, ATT/TATT, H. OT only on request. |

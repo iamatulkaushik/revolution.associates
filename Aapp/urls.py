@@ -13,7 +13,7 @@ from Sapp.app.company import (
 )
 from Aapp.app.subuser import (
     list_subusers, add_subuser, alter_subuser, reset_subuser_password,
-    disable_subuser, subuser_companies,
+    disable_subuser, subuser_companies, delete_subuser,
 )
 from Aapp.app.employee import (
     list_employee, create_employee, alter_employee, disable_employee, retire_employee,
@@ -163,7 +163,6 @@ from Aapp.app.compliance_tracker import (
     alter_compliance_item, mark_compliance_filed, seed_compliance_calendar,
 )
 
-from Aapp.app.company_operators import list_company_operators_aapp, toggle_company_operator_aapp
 from Aapp.app.loans_advances import (
     list_loans, create_loan, alter_loan, view_loan_schedule, download_loan_schedule,
     list_advances, create_advance, alter_advance, view_advance_schedule, download_advance_schedule,
@@ -273,6 +272,7 @@ urlpatterns = [
     path('subusers/reset-password/<int:subuser_id>/', reset_subuser_password, name='reset_subuser_password'),
     path('subusers/disable/<int:subuser_id>/', disable_subuser, name='disable_subuser'),
     path('subusers/companies/<int:subuser_id>/', subuser_companies, name='subuser_companies'),
+    path('subusers/delete/<int:subuser_id>/', delete_subuser, name='delete_subuser_aapp'),
 
     # ── Employees ─────────────────────────────────────────────────────────────
     path('employees/', list_employee, name='list_employee'),
@@ -525,8 +525,6 @@ urlpatterns = [
     path('compliance/seed/', seed_compliance_calendar, name='seed_compliance_calendar'),
 
     path('loans/', list_loans, name='list_loans'),
-    path('company-operators/', list_company_operators_aapp, name='list_company_operators_aapp'),
-    path('company-operators/<int:operator_id>/toggle/', toggle_company_operator_aapp, name='toggle_company_operator_aapp'),
     path('loans/add/', create_loan, name='create_loan'),
     path('loans/alter/<int:loan_id>/', alter_loan, name='alter_loan'),
     path('loans/schedule/<int:loan_id>/', view_loan_schedule, name='view_loan_schedule'),

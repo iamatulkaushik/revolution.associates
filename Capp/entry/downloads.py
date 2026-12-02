@@ -15,7 +15,7 @@ from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from Capp.access import capp_perm
+from Capp.access import capp_perm, capp_perm_any, has_perm
 from Capp.audit import log_action
 from Capp.entry.gates import batch_for, is_final, not_final_message
 
@@ -47,13 +47,20 @@ def _pdf(data, fname):
                         headers={'Content-Disposition': f'attachment; filename="{fname}"'})
 
 
-@capp_perm('payroll.download')
+@capp_perm_any('payroll.download', 'challan.download')
 def capp_ent_dl_hub(request):
+    from Aapp.app.epf_esi import EpfMonthlyEcr
+    from Aapp.app.statutory_gates import get_company_gates
     company = request.owned_company
     month, year = _period(request)
     batch = batch_for(company, month, year)
     slips = batch.salary_slip_set.count() if batch else 0
+    can_challan = has_perm(request, 'challan.download')
     return render(request, 'Capp/entry/downloads_hub.html', {
+        'can_payroll': has_perm(request, 'payroll.download'), 'can_challan': can_challan,
+        'gates': get_company_gates(company) if can_challan else {},
+        'ecr': EpfMonthlyEcr.objects.filter(company=company, salary_month=month,
+                                            salary_year=year).first() if can_challan else None,
         'page_title': 'Downloads', 'month': month, 'year': year, 'months': list(range(1, 13)),
         'batch': batch, 'final': is_final(batch), 'slip_count': slips,
         'instant_ok': 0 < slips <= MAX_INSTANT_SLIPS, 'max_instant': MAX_INSTANT_SLIPS,

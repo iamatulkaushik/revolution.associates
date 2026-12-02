@@ -7,9 +7,11 @@
   <div class="section-actions">
     {% if batch.status == 'PROCESSED' %}
     <a href="{% url 'process_salary_batch' batch.id %}" class="button">Re-process</a>
-    <a href="{% url 'approve_salary_batch' batch.id %}" class="button btn-success" onclick="return confirm('Approve this batch? It cannot be edited afterwards.')">Approve Batch</a>
+    <form method="post" action="{% url 'approve_salary_batch' batch.id %}" style="display:inline" onsubmit="return confirm('Approve this batch? It cannot be edited or deleted afterwards.')">{% csrf_token %}
+      <button type="submit" class="button btn-success">Approve Batch</button>
+    </form>
     {% endif %}
-    {% if batch.status != 'APPROVED' %}
+    {% if batch.status == 'DRAFT' or batch.status == 'PROCESSED' %}
     <a href="{% url 'delete_salary_batch' batch.id %}" class="button btn-danger">Delete</a>
     {% endif %}
     <a href="{% url 'export_salary_register' batch.id %}" class="button">Export Register (Excel)</a>

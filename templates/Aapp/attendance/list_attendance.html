@@ -49,7 +49,7 @@
                 <td>{{ forloop.counter }}</td>
                 <td>{{ r.emp_code }}</td>
                 <td>{{ r.employee_id.name }}</td>
-                <td>{{ r.branchid.branch_name|default:"—" }}</td>
+                <td>{{ r.branchid.branch_name|default:r.employee_id.branchID.branch_name|default:"—" }}</td>
                 <td>{{ r.get_salary_month_display }}/{{ r.salary_year }}</td>
                 <td>{{ r.working_days }}</td>
                 <td>{{ r.holidays }}</td>

@@ -127,19 +127,19 @@ def _no_esi_data_response(request, month, year, message):
 @login_required
 def download_esi_monthly_challan(request, month, year):
     """GET /esi/monthly/<month>/<year>/challan/ — printable ESIC challan PDF."""
-    from Aapp.app.services import statutory_files as sf
+    from Aapp.app.services.statutory_files import NoStatutoryData, StatutoryFileError, esi_challan_pdf
 
     company = _company(request)
     if not company:
         raise Http404('No company selected.')
-
     try:
-        pdf, fname = sf.build_esi_challan_pdf(company, month, year)
-    except sf.NothingToGenerate as e:
+        pdf = esi_challan_pdf(company, month, year)
+    except NoStatutoryData as e:
         return _no_esi_data_response(request, month, year, str(e))
-    except sf.StatutoryFileError as e:
+    except StatutoryFileError as e:
         raise Http404(str(e))
 
+    fname = f'ESI_Challan_{company.company_name.replace(" ", "_")}_{month}_{year}.pdf'
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{fname}"'
     return response
@@ -149,24 +149,20 @@ def download_esi_monthly_challan(request, month, year):
 def download_esi_monthly_upload(request, month, year):
     """
     GET /esi/monthly/<month>/<year>/upload.xlsx/
-    ESIC monthly contribution member upload file. Columns per ESIC's
-    published monthly contribution upload format; all cells forced to
-    text to avoid the portal's numeric-cell rejection (same fix already
-    used in Cxapp/app/compliance.py's ESI export).
+    ESIC monthly contribution member upload file. Columns per ESIC's published monthly
+    contribution upload format; all cells forced to text (portal rejects numeric cells).
     """
-    from Aapp.app.services import statutory_files as sf
+    from Aapp.app.services.statutory_files import NoStatutoryData, esi_upload_xlsx
 
     company = _company(request)
     if not company:
         raise Http404('No company selected.')
-
     try:
-        content, fname = sf.build_esi_upload_xlsx(company, month, year)
-    except sf.NothingToGenerate as e:
+        content = esi_upload_xlsx(company, month, year)
+    except NoStatutoryData as e:
         return _no_esi_data_response(request, month, year, str(e))
-    except sf.StatutoryFileError as e:
-        raise Http404(str(e))
 
+    fname = f'ESI_Upload_{company.company_name.replace(" ", "_")}_{month}_{year}.xlsx'
     response = HttpResponse(
         content,
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

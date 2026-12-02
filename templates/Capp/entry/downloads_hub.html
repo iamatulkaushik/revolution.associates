@@ -10,6 +10,7 @@
   <p><strong>Payroll batch {{ month }}/{{ year }}:</strong>
     {% if batch %}{{ batch.status }} — {{ slip_count }} slip(s){% else %}not created yet{% endif %}</p>
   {% if final %}
+    {% if can_payroll %}
     <p>
       <a class="button" href="{% url 'capp_ent_dl_sheet' month year %}">Salary Sheet (PDF)</a>
       <a class="button" href="{% url 'capp_ent_dl_abstract' month year %}">Salary Abstract (PDF)</a>
@@ -19,6 +20,20 @@
     <form method="post" action="{% url 'capp_ent_dl_wages_job_start' month year %}">{% csrf_token %}
       <button class="button">Prepare Wages Slips file (background)</button></form>
     <p class="text-muted text-sm">Single slips: open the Wage Register and use the slip link.</p>
+    {% endif %}
+    {% if can_challan %}
+    <h3 style="margin-top:var(--sp-4)">Challans and returns</h3>
+    {% if gates.esi %}<p>
+      <a class="button" href="{% url 'capp_ent_dl_esi_challan' month year %}">ESI Challan (PDF)</a>
+      <a class="button" href="{% url 'capp_ent_dl_esi_upload' month year %}">ESI Upload (Excel)</a></p>
+    {% else %}<p class="text-muted text-sm">ESI files: no ESIC registration on file.</p>{% endif %}
+    {% if gates.epf %}<p>
+      <a class="button" href="{% url 'capp_ent_dl_ecr_text' month year %}">ECR Text (EPFO upload)</a>
+      {% if ecr %}<a class="button" href="{% url 'capp_ent_dl_epf_challan' month year %}">EPF Challan (PDF)</a>
+      {% else %}<form method="post" action="{% url 'capp_ent_ecr_create' month year %}" style="display:inline">{% csrf_token %}
+        <button class="button">Create ECR record from payroll (needed for the EPF challan)</button></form>{% endif %}</p>
+    {% else %}<p class="text-muted text-sm">EPF files: no EPFO registration on file.</p>{% endif %}
+    {% endif %}
   {% else %}
     <p style="color:#b00020">{{ blocked_reason }}</p>
   {% endif %}

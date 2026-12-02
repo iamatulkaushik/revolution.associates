@@ -169,7 +169,7 @@ def list_attendance(request):
     if not company:
         messages.warning(request, 'Please select a company first.')
         return redirect('aapp_dashboard')
-    records = attendance.objects.filter(companyid=company).select_related('employee_id', 'branchid').order_by('-salary_year', '-salary_month', 'employee_id__name')
+    records = attendance.objects.filter(companyid=company).select_related('employee_id', 'employee_id__branchID', 'branchid').order_by('-salary_year', '-salary_month', 'employee_id__name')
 
     from django.core.paginator import Paginator
     paginator = Paginator(records, 10)
@@ -511,6 +511,7 @@ def bulk_excel_upload_Attandance(request):
                     employee_id   = emp,
                     emp_code      = emp.employeecode,
                     companyid     = company,
+                    branchid_id   = emp.branchID_id,
                     salary_month  = salary_month,
                     salary_year   = salary_year,
                     working_days  = working_days,

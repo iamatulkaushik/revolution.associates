@@ -38,7 +38,7 @@
                 <thead>
                     <tr>
                         <th><input type="checkbox" id="select_all_hdr" onchange="toggleAll(this)"></th>
-                        <th>Code</th><th>Name</th>
+                        <th>Code</th><th>Name</th><th>Designation</th>
                         <th>Work Days</th><th>Holidays</th>
                         <th>CL</th><th>EL</th><th>SL</th><th>Comp</th><th>Pay Days</th>
                     </tr>
@@ -49,6 +49,7 @@
                         <td><input type="checkbox" name="employee_ids" value="{{ emp.employeeid }}" class="emp-chk"></td>
                         <td>{{ emp.employeecode }}</td>
                         <td>{{ emp.name }}</td>
+                        <td>{{ emp.designationID }}</td>
                         <td><input type="number" name="working_days_{{ emp.employeeid }}" value="0" min="0" max="31" step="0.5" style="width:65px;"></td>
                         <td><input type="number" name="holidays_{{ emp.employeeid }}" value="0" min="0" max="31" step="0.5" style="width:55px;"></td>
                         <td><input type="number" name="casual_leaves_{{ emp.employeeid }}" value="0" min="0" max="31" step="0.5" style="width:55px;"></td>

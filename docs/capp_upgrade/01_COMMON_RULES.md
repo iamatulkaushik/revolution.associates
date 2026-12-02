@@ -38,7 +38,7 @@
 - Bulk PDF/email work goes through the existing `BatchJob` (django-q2) path.
 
 ## 5. Tests and checks (merge gate)
-Run, in this order, before every handoff:
+Run `bash scripts/capp_gate.sh` (it does all of the steps below and stops at the first failure), or by hand in this order, before every handoff:
 ```
 python -m py_compile $(git ls-files '*.py')
 python manage.py check

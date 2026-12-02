@@ -1,7 +1,7 @@
 # AI-3 HANDOFF REPORT (Entry & Downloads)
 
 ```
-TRACK: AI-3     PACKAGES DONE: E1, E2, E3, E5, E6 (attendance import)     PACKAGES PARTIAL: E4 (challan files wait for register verification)
+TRACK: AI-3     PACKAGES DONE: E1, E2, E3, E5, E6 (attendance import)     PACKAGES PARTIAL: E4 (ESI, ECR, EPF challans done for DIRECT; LWF, PoW and registers wait for register verification)
 ```
 E4 is done for salary sheet, abstract, single slip and all slips. **Challan files and statutory returns are not built** (blocked on owner answers: `INVENTORY.md` section 7, items 2 and 4).
 

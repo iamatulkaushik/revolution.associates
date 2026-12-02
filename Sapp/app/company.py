@@ -227,10 +227,16 @@ class create_company_form_superadmin(forms.ModelForm):
             'branch_address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Bank Branch Address'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Optional on the wire: an older page without the field keeps the current/default mode.
+        self.fields['management_mode'].required = False
+
     def clean_management_mode(self):
         """D5: mode can change only while no payroll batch is open (DRAFT/PROCESSED).
         APPROVED batches are closed history: Aapp never sets PAID, so they must not block."""
-        mode = self.cleaned_data.get('management_mode')
+        mode = self.cleaned_data.get('management_mode') or (
+            self.instance.management_mode if self.instance.pk else Company.MODE_ASSOCIATE)
         if self.instance.pk and mode != self.instance.management_mode:
             from Aapp.app.salary_processing import salary_processing
             if salary_processing.objects.filter(

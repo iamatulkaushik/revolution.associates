@@ -24,7 +24,7 @@
   <div class="stat-card" style="--accent-color:#2a9d8f">
     <div class="stat-icon">ı</div>
     <div class="stat-value" id="stat-employees">{{ subusers_count }}</div>
-    <div class="stat-label">Sub Users</div>
+    <div class="stat-label">Operators</div>
     <div class="stat-note"><a href="{% url 'list_subusers' %}">View all</a></div>
   </div>
   <div class="stat-card" style="--accent-color:#e63946" id="compliance-card">
@@ -130,7 +130,7 @@
             {% endif %}
         </div></br>
         <div class="quickupdate">
-            <h2> Sub Users ({{ subusers_count }})</h2><hr>
+            <h2> Operators ({{ subusers_count }})</h2><hr>
             {% if subusers %}
                 <table class="data-table">
                     <thead>
@@ -157,7 +157,7 @@
                     </tbody>
                 </table>
             {% else %}
-                <p style="text-align: center; color: #999; font-style: italic; padding: 20px;">No sub users created yet.</p>
+                <p style="text-align: center; color: #999; font-style: italic; padding: 20px;">No operators created yet.</p>
             {% endif %}
         </div>
         <div class="quickupdate">

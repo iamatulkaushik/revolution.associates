@@ -55,24 +55,28 @@ def create_epf_ecr(company, month, year, user):
     return ecr
 
 
-def build_ecr_text(company, ecr):
-    """ECR-2.0 text. Returns (content, filename, skipped_employee_codes)."""
+def ecr_text(company, month, year):
+    """ECR-2.0 text by period. Returns (content, skipped_employee_codes)."""
     from Aapp.app.ecr_generator import _member_lines
 
-    lines, skipped = _member_lines(company, ecr.salary_month, ecr.salary_year)
+    lines, skipped = _member_lines(company, month, year)
     if not lines:
         raise NothingToGenerate(
             'No EPF-enrolled employees with salary slips found for '
-            f'{ecr.salary_month}/{ecr.salary_year}. Ensure UAN is set on '
+            f'{month}/{year}. Ensure UAN is set on '
             'employee records and salary has been processed for this period.'
         )
     if skipped:
         logger.warning(
             'ECR %s/%s for %s: skipped %d employee(s) with no UAN: %s',
-            ecr.salary_month, ecr.salary_year, company.company_name,
-            len(skipped), ', '.join(skipped)
+            month, year, company.company_name, len(skipped), ', '.join(skipped)
         )
-    content = '\n'.join(lines) + '\n'
+    return '\n'.join(lines) + '\n', skipped
+
+
+def build_ecr_text(company, ecr):
+    """ECR-2.0 text. Returns (content, filename, skipped_employee_codes)."""
+    content, skipped = ecr_text(company, ecr.salary_month, ecr.salary_year)
     fname = f'ECR_{_slug(company)}_{ecr.salary_month}_{ecr.salary_year}.txt'
     return content, fname, skipped
 
@@ -299,3 +303,23 @@ def build_lwf_challan_pdf(company, rec):
         raise FileBuildError('Could not generate LWF challan.')
 
     return pdf, f'LWF_Challan_{_slug(company)}_{rec.contribution_period}_{rec.year}.pdf'
+
+
+# ── Backward-compatible names (older callers) ────────────────────────────────
+
+NoStatutoryData = NothingToGenerate
+
+
+def esi_challan_pdf(company, month, year):
+    """ESIC challan PDF bytes only."""
+    return build_esi_challan_pdf(company, month, year)[0]
+
+
+def esi_upload_xlsx(company, month, year):
+    """ESIC upload workbook bytes only."""
+    return build_esi_upload_xlsx(company, month, year)[0]
+
+
+def epf_challan_pdf(company, ecr):
+    """EPF challan PDF bytes only."""
+    return build_epf_challan_pdf(company, ecr)[0]

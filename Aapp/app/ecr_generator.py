@@ -156,18 +156,19 @@ def download_ecr_text(request, ecr_id):
     Downloads the ECR-2.0 .txt file ready for EPFO unified portal upload.
     """
     from Aapp.app.epf_esi import EpfMonthlyEcr
+    from Aapp.app.services.statutory_files import NoStatutoryData, ecr_text
 
     company = _company(request)
     if not company:
         raise Http404('No company selected.')
 
     ecr = get_object_or_404(EpfMonthlyEcr, ecr_id=ecr_id, company=company)
-
-    from Aapp.app.services import statutory_files as sf
     try:
-        content, fname, skipped = sf.build_ecr_text(company, ecr)
-    except sf.StatutoryFileError as e:
+        content, skipped = ecr_text(company, ecr.salary_month, ecr.salary_year)
+    except NoStatutoryData as e:
         raise Http404(str(e))
+
+    fname = f'ECR_{company.company_name.replace(" ", "_")}_{ecr.salary_month}_{ecr.salary_year}.txt'
 
     response = HttpResponse(content, content_type='text/plain')
     response['Content-Disposition'] = f'attachment; filename="{fname}"'
@@ -184,7 +185,7 @@ def download_epf_challan(request, ecr_id):
     summarizing the amounts to remit, using the EpfMonthlyEcr header totals.
     """
     from Aapp.app.epf_esi import EpfMonthlyEcr
-    from Aapp.app.services import statutory_files as sf
+    from Aapp.app.services.statutory_files import StatutoryFileError, epf_challan_pdf
 
     company = _company(request)
     if not company:
@@ -192,10 +193,11 @@ def download_epf_challan(request, ecr_id):
 
     ecr = get_object_or_404(EpfMonthlyEcr, ecr_id=ecr_id, company=company)
     try:
-        pdf, fname = sf.build_epf_challan_pdf(company, ecr)
-    except sf.StatutoryFileError as e:
+        pdf = epf_challan_pdf(company, ecr)
+    except StatutoryFileError as e:
         raise Http404(str(e))
 
+    fname = f'EPF_Challan_{company.company_name.replace(" ", "_")}_{ecr.salary_month}_{ecr.salary_year}.pdf'
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{fname}"'
     return response
