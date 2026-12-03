@@ -1,23 +1,48 @@
 {% extends 'Capp/base.html' %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block content %}
+<style>
+  .cf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+  .cf-card{background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:16px 18px}
+  .cf-card h3{margin:0 0 12px;font-size:15px}
+  .cf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+  .cf-field.wide{grid-column:1/-1}
+  .cf-field label{display:block;margin-bottom:3px;font-size:12px;color:#44505c}
+  .cf-field input[type=text],.cf-field input[type=number],.cf-field input[type=email],.cf-field input[type=date],
+  .cf-field select,.cf-field textarea{width:100%;box-sizing:border-box}
+  .cf-field textarea{min-height:60px}
+  .cf-field.cf-check label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
+  .cf-err{color:#b00020;font-size:12px;margin-top:2px}
+  .cf-actions{margin-top:18px;display:flex;gap:10px}
+  @media (max-width:520px){.cf-fields{grid-template-columns:1fr}}
+</style>
 <div class="section-header"><h2>{{ page_title }}</h2></div>
 <form method="post">{% csrf_token %}
-  {% if form.non_field_errors %}<div class="card"><div class="card-body" style="color:#b00020">{{ form.non_field_errors }}</div></div>{% endif %}
-  {% for label, fields in sections %}
-  <div class="card" style="margin-bottom:var(--sp-4)"><div class="card-body">
-    <h3>{{ label }}</h3>
-    {% for field in fields %}
-    <div style="margin-bottom:var(--sp-3)">
-      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
-      {{ field }}
-      {% for e in field.errors %}<div class="text-sm" style="color:#b00020">{{ e }}</div>{% endfor %}
+  {% if form.non_field_errors %}<div class="card" style="margin-bottom:16px"><div class="card-body" style="color:#b00020">{{ form.non_field_errors }}</div></div>{% endif %}
+  <div class="cf-grid">
+    {% for label, fields in sections %}
+    <div class="cf-card">
+      <h3>{{ label }}</h3>
+      <div class="cf-fields">
+        {% for field in fields %}
+        <div class="cf-field{% if field.widget_type == 'textarea' %} wide{% endif %}{% if field.widget_type == 'checkbox' %} wide cf-check{% endif %}">
+          {% if field.widget_type == 'checkbox' %}
+          <label>{{ field }} {{ field.label }}</label>
+          {% else %}
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+          {{ field }}
+          {% endif %}
+          {% for e in field.errors %}<div class="cf-err">{{ e }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
     </div>
     {% endfor %}
-  </div></div>
-  {% endfor %}
-  <button class="button btn-primary" type="submit">Save</button>
-  <a href="{% url 'capp_employee_list' %}" class="button">Cancel</a>
+  </div>
+  <div class="cf-actions">
+    <button class="button btn-primary" type="submit">Save</button>
+    <a href="{% url 'capp_employee_list' %}" class="button">Cancel</a>
+  </div>
 </form>
 <script>
 (function () {

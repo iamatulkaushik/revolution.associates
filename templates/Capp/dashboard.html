@@ -15,9 +15,11 @@
   </div>
 </div>
 
+{% if capp_mode != 'DIRECT' %}
 <div class="readonly-notice">
   This is a <strong>view-only</strong> portal. To make changes to any records, contact your assigned associate.
 </div>
+{% endif %}
 
 <div class="stat-grid">
   <div class="stat-card">

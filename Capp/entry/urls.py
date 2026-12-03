@@ -4,6 +4,7 @@ from django.urls import path, re_path
 
 from Capp.entry import downloads as dl
 from Capp.entry import employees as emp
+from Capp.entry import import_templates as imt
 from Capp.entry import statutory_downloads as sd
 from Capp.entry import attendance as att
 from Capp.entry import loans as ln
@@ -22,6 +23,8 @@ urlpatterns = [
     re_path(r'^entry/(?P<kind>loans|advances)/(?P<pk>\d+)/stop/$', ln.capp_ent_loan_stop, name='capp_ent_loan_stop'),
     path('entry/attendance/', att.capp_ent_att_grid, name='capp_ent_att_grid'),
     path('entry/attendance/import/', att.capp_ent_att_import, name='capp_ent_att_import'),
+    path('entry/attendance/import-template/', imt.capp_ent_att_template, name='capp_ent_att_template'),
+    path('entry/employees/import-template/', imt.capp_ent_emp_template, name='capp_ent_emp_template'),
     path('entry/employees/add/', emp.capp_ent_emp_add, name='capp_ent_emp_add'),
     path('entry/employees/<int:pk>/edit/', emp.capp_ent_emp_edit, name='capp_ent_emp_edit'),
     path('entry/employees/relieved/', emp.capp_ent_emp_relieved, name='capp_ent_emp_relieved'),

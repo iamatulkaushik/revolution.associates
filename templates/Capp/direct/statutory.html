@@ -17,7 +17,7 @@
   {% csrf_token %}
   {{ form.non_field_errors }}
   {% for title, help, fields in groups %}
-  <div class="card" style="margin-bottom:var(--sp-4)"><div class="card-body">
+  <div class="card" style="margin-bottom:var(--sp-4);display: inline-block;max-width: 380px;vertical-align: text-top;"><div class="card-body">
     <h3>{{ title }}</h3>
     <p class="text-muted text-sm">{{ help }}</p>
     {% for field in fields %}
@@ -28,7 +28,7 @@
     </div>
     {% endfor %}
   </div></div>
-  {% endfor %}
+  {% endfor %}<br/>
   <button type="submit" class="button">Save</button>
   <a href="{% url 'capp_dashboard' %}" class="button">Cancel</a>
 </form>

@@ -14,6 +14,12 @@ from django.utils.text import slugify
 from Capp.access import has_perm
 from revolution.app.plan_gate import has_feature
 
+# Menu sections in display order. A group picks one with 'section' and sorts inside it with 'order'.
+SECTIONS = [('main', ''), ('workflow', 'Monthly workflow'), ('records', 'View records'),
+            ('setup', 'Setup & admin')]
+_SECTION_RANK = {key: i for i, (key, _) in enumerate(SECTIONS)}
+_SECTION_LABEL = dict(SECTIONS)
+
 MODE_LABEL = {'DIRECT': 'Direct company', 'ASSOCIATE': 'Under associate'}
 
 
@@ -42,21 +48,34 @@ def _visible(entry, request):
 
 
 def build_nav(request):
-    """Menu for this request. Tolerant on purpose: an entry that breaks the schema (no id, no
-    label) is repaired or skipped. The schema test in the gate is what flags it, not a 500."""
+    """Menu for this request, ordered by section then 'order' (not by which file a group lives in).
+    Tolerant on purpose: an entry that breaks the schema (no id, no label) is repaired or skipped.
+    The schema test in the gate is what flags it, not a 500."""
     groups = []
     for n, g in enumerate(_sources()):
         label = g.get('label')
         if not label or not _visible(g, request):
             continue
         gid = g.get('id') or f'x{n}-' + slugify(label)
+        section = g.get('section', 'records')
+        base = {'id': gid, 'label': label, 'css': g.get('css', ''), 'section': section,
+                'is_step': bool(g.get('step')), '_sort': (_SECTION_RANK.get(section, 99), g.get('order', 500), n)}
         if 'items' in g:
             items = [{'label': i['label'], 'url': _url(i)} for i in g['items']
                      if i.get('label') and _visible(i, request) and _url(i)]
             if items:
-                groups.append({'id': gid, 'label': label, 'css': g.get('css', ''), 'items': items})
+                groups.append({**base, 'items': items})
         elif _url(g):
-            groups.append({'id': gid, 'label': label, 'css': g.get('css', ''), 'url': _url(g)})
+            groups.append({**base, 'url': _url(g)})
+    groups.sort(key=lambda x: x['_sort'])
+    step, last = 0, None
+    for g in groups:
+        g.pop('_sort')
+        g['heading'] = _SECTION_LABEL.get(g['section'], '') if g['section'] != last else ''
+        last = g['section']
+        if g['is_step']:
+            step += 1
+            g['step'] = step
     return groups
 
 

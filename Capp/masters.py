@@ -194,7 +194,8 @@ def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, 
     })
 
 
-def _edit(request, *, form_cls, instance, title, list_name, save):
+def _edit(request, *, form_cls, instance, title, list_name, save,
+          template='Capp/masters/form.html', groups=None):
     company = request.owned_company
     form = form_cls(request.POST or None, instance=instance, company=company) \
         if form_cls is not CompanyDetailsForm else form_cls(request.POST or None, instance=instance)
@@ -206,8 +207,16 @@ def _edit(request, *, form_cls, instance, title, list_name, save):
         log_action(request, 'create' if created else 'update', obj, title)
         messages.success(request, f'{title} saved.')
         return redirect(list_name)
-    return render(request, 'Capp/masters/form.html', {
-        'form': form, 'page_title': title, 'cancel_url': list_name})
+    ctx = {'form': form, 'page_title': title, 'cancel_url': list_name}
+    if groups:   # card layout: [(card title, hint, [(field name, label)])]
+        used = {n for _, _, fl in groups for n, _ in fl}
+        cards = [{'title': ttl, 'hint': hint,
+                  'rows': [{'bf': form[n], 'label': lbl} for n, lbl in fl]} for ttl, hint, fl in groups]
+        rest = [{'bf': f, 'label': f.label} for f in form if f.name not in used]
+        if rest:
+            cards.append({'title': 'Other', 'hint': '', 'rows': rest})
+        ctx['cards'] = cards
+    return render(request, template, ctx)
 
 
 def _delete(request, *, obj, label, list_name, remover=None):
@@ -306,6 +315,31 @@ def capp_designation_list(request):
                  delete_name='capp_designation_delete')
 
 
+DESIGNATION_CARDS = [
+    ('Basic details', 'Name and wage type.', [
+        ('designationname', 'Designation name'), ('is_active', 'Active'),
+        ('is_dailywage', 'Daily wage'), ('dailywage', 'Daily wage rate')]),
+    ('Monthly pay', 'Basic, D.A. and HRA.', [
+        ('basicpay', 'Basic pay'), ('da', 'D.A.'), ('hra', 'HRA')]),
+    ('Minimum wage', 'Statutory rates used in Form X.', [
+        ('min_wage_basic', 'Minimum wage - basic'), ('min_wage_da', 'Minimum wage - D.A.')]),
+    ('Allowances', 'Fixed monthly amounts.', [
+        ('medicalallowance', 'Medical'), ('conveyance', 'Conveyance'), ('lunchallowance', 'Lunch'),
+        ('cca', 'CCA'), ('specialallowance', 'Special'), ('travelallowance', 'Travel'),
+        ('washingallowance', 'Washing'), ('cycleallowance', 'Cycle'),
+        ('other1', 'Other 1'), ('other2', 'Other 2')]),
+    ('Employee deductions', 'Deducted from the employee. Percent or fixed amount.', [
+        ('ed_epf_per', 'EPF %'), ('ed_epf_amount', 'EPF amount'),
+        ('ed_esi_per', 'ESI %'), ('ed_esi_amount', 'ESI amount'),
+        ('ed_labourwelfare_per', 'Labour welfare %'), ('ed_labourwelfare_amount', 'Labour welfare amount'),
+        ('ed_professionaltax', 'Professional tax'), ('ed_income_tax', 'Income tax')]),
+    ('Employer contributions', 'Paid by the company. Percent or fixed amount.', [
+        ('er_epf_per', 'EPF %'), ('er_epf_amount', 'EPF amount'),
+        ('er_esi_per', 'ESI %'), ('er_esi_amount', 'ESI amount'),
+        ('er_labourwelfare_per', 'Labour welfare %'), ('er_labourwelfare_amount', 'Labour welfare amount')]),
+]
+
+
 @masters_required
 def capp_designation_edit(request, pk=None):
     company = request.owned_company
@@ -319,7 +353,8 @@ def capp_designation_edit(request, pk=None):
         o.save()
     return _edit(request, form_cls=DesignationForm, instance=inst,
                  title='Edit Designation' if pk else 'Add Designation',
-                 list_name='capp_designation_list', save=save)
+                 list_name='capp_designation_list', save=save,
+                 template='Capp/masters/card_form.html', groups=DESIGNATION_CARDS)
 
 
 @masters_required

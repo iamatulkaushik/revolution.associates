@@ -17,12 +17,12 @@ from Capp.direct import dashboard as dash
 # Target URL name per tile / alert / step. None = screen not built yet.
 TILE_URLS = {
     'add_employee': 'capp_employee_list',
-    'upload_attendance': None,
-    'run_payroll': 'capp_wages_list',
+    'upload_attendance': 'capp_ent_att_grid',
+    'run_payroll': 'capp_dir_payroll',
     'bank_file': 'capp_bank_file',
 }
 ALERT_URLS = {
-    'attendance_missing': None,
+    'attendance_missing': 'capp_ent_att_grid',
     'missing_punches': None,
     'no_bank_details': 'capp_employee_list',
     'no_statutory_setup': 'capp_employee_list',

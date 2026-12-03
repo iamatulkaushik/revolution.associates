@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from django import forms
 from django.contrib import messages
 from django.http import Http404
+from django.urls import reverse
 from django.shortcuts import redirect, render
 
 from Aapp.app.attandance import attendance
@@ -348,5 +349,6 @@ def capp_ent_att_import(request):
                     'ok': ok, 'bad': len(rows) - ok, 'month': d['month'], 'year': d['year']})
     return render(request, 'Capp/masters/form.html', {
         'form': form, 'page_title': 'Import Attendance from Excel', 'multipart': True,
-        'cancel_url': 'capp_ent_att_grid',
+        'cancel_url': 'capp_ent_att_grid', 'template_url': reverse('capp_ent_att_template'),
+        'template_label': 'Download attendance template (.xlsx)', 'template_period': True,
         'locked': [('Reads', 'ATT sheet: ID No., ATT (or TATT), H, optional OT'), ('Saves', 'one monthly row per employee')]})

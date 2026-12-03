@@ -11,6 +11,9 @@
   <link rel="preload" href="{% static 'fonts/Ubuntu-R.ttf' %}" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <style>
+    .nav-section{padding:14px 20px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);list-style:none}
+    .sidebar.collapsed .nav-section{display:none}
+    .nav-step{display:inline-block;min-width:18px;height:18px;line-height:18px;margin-right:8px;border-radius:50%;background:rgba(255,255,255,.14);font-size:11px;text-align:center}
     /* ── Capp owner portal overrides — green accent ──────────────────────── */
     :root {
       --capp-green:  #2a9d8f;
@@ -50,21 +53,22 @@
   <!-- ── SIDEBAR ────────────────────────────────────────────────── -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <span class="sidebar-logo noselect">Ó</span>
+      <span class="sidebar-logo noselect">ŵ</span>
       <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">&#9776;</button>
     </div>
 
     <nav class="sidebar-nav" aria-label="Owner navigation">
       <ul>
 {% for g in capp_nav %}
+        {% if g.heading %}<li class="nav-section" aria-hidden="true">{{ g.heading }}</li>{% endif %}
         {% if g.url %}
         <li class="nav-item">
-          <a href="{{ g.url }}" class="nav-link {{ g.css }}"><span class="nav-label">{{ g.label }}</span></a>
+          <a href="{{ g.url }}" class="nav-link {{ g.css }}"><span class="nav-label">{% if g.step %}<span class="nav-step">{{ g.step }}</span>{% endif %}{{ g.label }}</span></a>
         </li>
         {% else %}
         <li class="nav-item" id="nav-{{ g.id }}">
           <button class="nav-link {{ g.css }}" onclick="toggleNav('nav-{{ g.id }}')" aria-expanded="false">
-            <span class="nav-label">{{ g.label }}</span>
+            <span class="nav-label">{% if g.step %}<span class="nav-step">{{ g.step }}</span>{% endif %}{{ g.label }}</span>
             <span class="nav-chevron">&#9658;</span>
           </button>
           <ul class="nav-sub">
@@ -99,7 +103,7 @@
           <span class="company-chip-name">{{ owned_company.company_name|default:"No company" }}</span>
         </div>
         <div class="user-pill">
-          <div class="user-avatar" style="background:var(--capp-green)" aria-hidden="true">Ó</div>
+          <div class="user-avatar" style="background:var(--capp-green)" aria-hidden="true">ŵ</div>
           <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
         </div>
         <a href="{% url 'capp_logout' %}" class="btn-logout" aria-label="Logout">Logout</a>

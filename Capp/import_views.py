@@ -5,6 +5,7 @@ import io
 from django import forms
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from Aapp.app.branch_department import branch
 from Capp import importer
@@ -92,5 +93,6 @@ def capp_import_employees(request):
                 'summary': _summary(rows)})
     return render(request, 'Capp/masters/form.html', {
         'form': form, 'page_title': 'Import Employees from Excel', 'multipart': True,
-        'cancel_url': 'capp_dashboard',
+        'cancel_url': 'capp_dashboard', 'template_url': reverse('capp_ent_emp_template'),
+        'template_label': 'Download employee template (.xlsx)',
         'locked': [('Reads', 'DATA sheet; IFSC from bank sheets'), ('Matches by', 'ID No.')]})
