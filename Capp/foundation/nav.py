@@ -34,7 +34,7 @@ NAV = [
         {'label': 'Maternity', 'url_name': 'capp_maternity', 'perm': 'statutory.view'},
         {'label': 'Labour Welfare Fund', 'url_name': 'capp_lwf', 'perm': 'statutory.view'},
     ]},
-    {'id': 'comp', 'section': 'records', 'order': 50, 'label': 'Compliance Calendar', 'css': 'statuary',
+    {'id': 'comp', 'section': 'records', 'order': 50, 'modes': ('ASSOCIATE',), 'label': 'Compliance Calendar', 'css': 'statuary',
      'url_name': 'capp_compliance', 'perm': 'compliance.view'},
     {'id': 'rep', 'section': 'records', 'order': 60, 'label': 'Reports & Docs', 'css': 'statuary', 'perm': 'reports.view', 'items': [
         {'label': 'Company Profile', 'url_name': 'capp_company_profile_pdf', 'perm': 'reports.view'},

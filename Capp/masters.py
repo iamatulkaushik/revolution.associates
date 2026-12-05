@@ -10,6 +10,8 @@ Every query is scoped to request.owned_company. Writes need the
 import re
 from decimal import Decimal
 
+from revolution.statutory_rates import DESIGNATION_RATE_DEFAULTS
+
 from django import forms
 from django.contrib import messages
 from django.db.models import ProtectedError
@@ -131,6 +133,10 @@ class DepartmentForm(forms.ModelForm):
 
 class DesignationForm(forms.ModelForm):
     REQUIRED = {'designationname', 'basicpay'}
+    # Zeroed when the designation is daily-wage (monthly pay is not used).
+    REGULAR_ONLY = ['basicpay', 'da', 'hra', 'medicalallowance', 'conveyance', 'lunchallowance', 'cca',
+                    'specialallowance', 'travelallowance', 'washingallowance', 'cycleallowance',
+                    'other1', 'other2']
 
     class Meta:
         model = designation
@@ -144,6 +150,13 @@ class DesignationForm(forms.ModelForm):
             if isinstance(f, forms.DecimalField) and name not in self.REQUIRED:
                 f.required = False
                 f.initial = Decimal('0')
+        if not self.instance.pk and not self.is_bound:   # new designation: pre-fill today's rates
+            for k, v in DESIGNATION_RATE_DEFAULTS.items():
+                self.initial.setdefault(k, v)
+        daily = (self.data.get('is_dailywage') in ('on', 'true', 'True', '1') if self.is_bound
+                 else bool(getattr(self.instance, 'is_dailywage', False)))
+        if daily:                                        # basic pay is not asked for daily-wage workers
+            self.fields['basicpay'].required = False
         _style(self)
 
     def clean(self):
@@ -151,6 +164,14 @@ class DesignationForm(forms.ModelForm):
         for name, f in self.fields.items():
             if isinstance(f, forms.DecimalField) and data.get(name) is None and name not in self.errors:
                 data[name] = Decimal('0')
+        if data.get('is_dailywage'):
+            for n in self.REGULAR_ONLY:
+                data[n] = Decimal('0')
+            self.errors.pop('basicpay', None)
+            if not data.get('dailywage'):
+                self.add_error('dailywage', 'Enter the daily wage rate.')
+        else:
+            data['dailywage'] = Decimal('0')
         nm = (data.get('designationname') or '').strip()
         if nm:
             qs = designation.objects.filter(company=self.company, designationname__iexact=nm,
@@ -195,7 +216,7 @@ def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, 
 
 
 def _edit(request, *, form_cls, instance, title, list_name, save,
-          template='Capp/masters/form.html', groups=None):
+          template='Capp/masters/form.html', groups=None, extra=None):
     company = request.owned_company
     form = form_cls(request.POST or None, instance=instance, company=company) \
         if form_cls is not CompanyDetailsForm else form_cls(request.POST or None, instance=instance)
@@ -207,11 +228,11 @@ def _edit(request, *, form_cls, instance, title, list_name, save,
         log_action(request, 'create' if created else 'update', obj, title)
         messages.success(request, f'{title} saved.')
         return redirect(list_name)
-    ctx = {'form': form, 'page_title': title, 'cancel_url': list_name}
+    ctx = {'form': form, 'page_title': title, 'cancel_url': list_name, **(extra or {})}
     if groups:   # card layout: [(card title, hint, [(field name, label)])]
-        used = {n for _, _, fl in groups for n, _ in fl}
-        cards = [{'title': ttl, 'hint': hint,
-                  'rows': [{'bf': form[n], 'label': lbl} for n, lbl in fl]} for ttl, hint, fl in groups]
+        used = {n for g in groups for n, _ in g[2]}
+        cards = [{'title': g[0], 'hint': g[1], 'mode': (g[3] if len(g) > 3 else ''),
+                  'rows': [{'bf': form[n], 'label': lbl} for n, lbl in g[2]]} for g in groups]
         rest = [{'bf': f, 'label': f.label} for f in form if f.name not in used]
         if rest:
             cards.append({'title': 'Other', 'hint': '', 'rows': rest})
@@ -315,29 +336,45 @@ def capp_designation_list(request):
                  delete_name='capp_designation_delete')
 
 
-DESIGNATION_CARDS = [
-    ('Basic details', 'Name and wage type.', [
-        ('designationname', 'Designation name'), ('is_active', 'Active'),
-        ('is_dailywage', 'Daily wage'), ('dailywage', 'Daily wage rate')]),
-    ('Monthly pay', 'Basic, D.A. and HRA.', [
-        ('basicpay', 'Basic pay'), ('da', 'D.A.'), ('hra', 'HRA')]),
-    ('Minimum wage', 'Statutory rates used in Form X.', [
-        ('min_wage_basic', 'Minimum wage - basic'), ('min_wage_da', 'Minimum wage - D.A.')]),
-    ('Allowances', 'Fixed monthly amounts.', [
-        ('medicalallowance', 'Medical'), ('conveyance', 'Conveyance'), ('lunchallowance', 'Lunch'),
-        ('cca', 'CCA'), ('specialallowance', 'Special'), ('travelallowance', 'Travel'),
-        ('washingallowance', 'Washing'), ('cycleallowance', 'Cycle'),
-        ('other1', 'Other 1'), ('other2', 'Other 2')]),
-    ('Employee deductions', 'Deducted from the employee. Percent or fixed amount.', [
-        ('ed_epf_per', 'EPF %'), ('ed_epf_amount', 'EPF amount'),
-        ('ed_esi_per', 'ESI %'), ('ed_esi_amount', 'ESI amount'),
-        ('ed_labourwelfare_per', 'Labour welfare %'), ('ed_labourwelfare_amount', 'Labour welfare amount'),
-        ('ed_professionaltax', 'Professional tax'), ('ed_income_tax', 'Income tax')]),
-    ('Employer contributions', 'Paid by the company. Percent or fixed amount.', [
-        ('er_epf_per', 'EPF %'), ('er_epf_amount', 'EPF amount'),
-        ('er_esi_per', 'ESI %'), ('er_esi_amount', 'ESI amount'),
-        ('er_labourwelfare_per', 'Labour welfare %'), ('er_labourwelfare_amount', 'Labour welfare amount')]),
-]
+def _inr(x):
+    return f'{int(x):,}'
+
+
+def designation_cards():
+    """Card spec for the designation form. Built per request so the hints show today's ceilings.
+    A 4th item 'regular' / 'daily' makes the card show only for that wage type."""
+    from revolution.statutory_rates import (ESI_WAGE_CEILING, ESI_WAGE_CEILING_DISABLED,
+                                            haryana_lwf_cap, pf_wage_ceiling)
+    pf, lwf = pf_wage_ceiling(), haryana_lwf_cap()
+    return [
+        ('Basic details', 'Name and wage type. Tick Daily wage for workers paid per day.', [
+            ('designationname', 'Designation name'), ('is_active', 'Active'),
+            ('is_dailywage', 'Daily wage')]),
+        ('Daily wage', 'Rate per day.', [('dailywage', 'Daily wage rate')], 'daily'),
+        ('Monthly pay', 'Basic, D.A. and HRA.', [
+            ('basicpay', 'Basic pay'), ('da', 'D.A.'), ('hra', 'HRA')], 'regular'),
+        ('Minimum wage', 'Statutory rates used in Form X.', [
+            ('min_wage_basic', 'Minimum wage - basic'), ('min_wage_da', 'Minimum wage - D.A.')]),
+        ('Allowances', 'Fixed monthly amounts.', [
+            ('medicalallowance', 'Medical'), ('conveyance', 'Conveyance'), ('lunchallowance', 'Lunch'),
+            ('cca', 'CCA'), ('specialallowance', 'Special'), ('travelallowance', 'Travel'),
+            ('washingallowance', 'Washing'), ('cycleallowance', 'Cycle'),
+            ('other1', 'Other 1'), ('other2', 'Other 2')], 'regular'),
+        ('Employee deductions',
+         f'Rates are pre-filled. EPF ceiling Rs {_inr(pf)}. ESI ceiling Rs {_inr(ESI_WAGE_CEILING)} '
+         f'(Rs {_inr(ESI_WAGE_CEILING_DISABLED)} for persons with disabilities). '
+         f'Labour welfare 0.2% of wages, max Rs {_inr(lwf)}.', [
+            ('ed_epf_per', 'EPF %'), ('ed_epf_amount', 'EPF amount'),
+            ('ed_esi_per', 'ESI %'), ('ed_esi_amount', 'ESI amount'),
+            ('ed_labourwelfare_per', 'Labour welfare %'), ('ed_labourwelfare_amount', 'Labour welfare amount'),
+            ('ed_professionaltax', 'Professional tax'), ('ed_income_tax', 'Income tax')]),
+        ('Employer contributions',
+         f'EPF 13% = 12% (EPF 3.67 + EPS 8.33) + 1% admin and EDLI. ESI 3.25%. '
+         f'Labour welfare 0.4% of wages, max Rs {_inr(lwf * 2)}.', [
+            ('er_epf_per', 'EPF %'), ('er_epf_amount', 'EPF amount'),
+            ('er_esi_per', 'ESI %'), ('er_esi_amount', 'ESI amount'),
+            ('er_labourwelfare_per', 'Labour welfare %'), ('er_labourwelfare_amount', 'Labour welfare amount')]),
+    ]
 
 
 @masters_required
@@ -354,7 +391,10 @@ def capp_designation_edit(request, pk=None):
     return _edit(request, form_cls=DesignationForm, instance=inst,
                  title='Edit Designation' if pk else 'Add Designation',
                  list_name='capp_designation_list', save=save,
-                 template='Capp/masters/card_form.html', groups=DESIGNATION_CARDS)
+                 template='Capp/masters/card_form.html', groups=designation_cards(),
+                 extra={'toggle_switch': 'is_dailywage',
+                        'fill_label': 'Apply current statutory rates',
+                        'fill_values': {k: str(v) for k, v in DESIGNATION_RATE_DEFAULTS.items()}})
 
 
 @masters_required

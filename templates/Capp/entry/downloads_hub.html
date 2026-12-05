@@ -12,6 +12,8 @@
   {% if final %}
     {% if can_payroll %}
     <p>
+      <a class="button" href="{% url 'capp_ent_dl_sheet_xlsx' month year %}">Salary Sheet (Excel)</a>
+      <a class="button" href="{% url 'capp_ent_dl_abstract_xlsx' month year %}">Salary Abstract (Excel)</a>
       <a class="button" href="{% url 'capp_ent_dl_sheet' month year %}">Salary Sheet (PDF)</a>
       <a class="button" href="{% url 'capp_ent_dl_abstract' month year %}">Salary Abstract (PDF)</a>
       {% if instant_ok %}<a class="button" href="{% url 'capp_ent_dl_slips_all' month year %}">All Salary Slips (PDF)</a>{% endif %}

@@ -175,6 +175,38 @@ def capp_dashboard(request):
     except Exception:
         ctx['last_ecr'] = None
 
+    # ── Compliance tables (the dashboard now shows the calendar) and latest payroll ──
+    try:
+        from datetime import timedelta
+        from django.db.models import Sum
+        from django.utils import timezone
+        from Aapp.app.compliance_tracker import StatutoryReturnTracker
+        from Aapp.app.salary_processing import salary_processing
+        from Capp.access import has_perm
+        from Capp.entry.gates import is_final
+        today = timezone.now().date()
+        items = StatutoryReturnTracker.objects.filter(company=company)
+        pending = items.filter(filing_status='pending')
+        fy_start = date(today.year if today.month >= 4 else today.year - 1, 4, 1)
+        ctx.update({
+            'today': today,
+            'overdue': pending.filter(due_date__lt=today).order_by('due_date'),
+            'upcoming': pending.filter(due_date__gte=today).order_by('due_date')[:15],
+            'filed': items.filter(filing_status='filed').order_by('-filed_date', '-due_date')[:10],
+            'due_soon_count': pending.filter(due_date__gte=today, due_date__lte=today + timedelta(days=7)).count(),
+            'filed_fy_count': items.filter(filing_status='filed', filed_date__gte=fy_start).count(),
+            'total_count': items.count(),
+            'can_mark_filed': getattr(request, 'capp_mode', '') == 'DIRECT' and has_perm(request, 'statutory.edit'),
+        })
+        batch = (salary_processing.objects.filter(company_id=company, salary_slip__isnull=False)
+                 .order_by('-year', '-month').distinct().first())
+        if batch:
+            agg = batch.salary_slip_set.aggregate(net=Sum('net_pay'), gross=Sum('gross_earnings'))
+            ctx['latest_payroll'] = {'batch': batch, 'slips': batch.salary_slip_set.count(),
+                                     'net': agg['net'] or 0, 'gross': agg['gross'] or 0,
+                                     'final': is_final(batch)}
+    except Exception:
+        ctx.setdefault('overdue', []); ctx.setdefault('upcoming', []); ctx.setdefault('filed', [])
     return render(request, 'Capp/dashboard.html', ctx)
 
 

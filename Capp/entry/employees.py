@@ -20,6 +20,7 @@ from Capp.access import capp_perm
 from Capp.audit import log_action
 from Capp.masters import _style
 from revolution.app.plan_limits import PlanLimitExceeded, check_can_add
+from Sapp.app.bank import bank_name as BankName
 from Sapp.app.state_district import District, State
 
 IFSC_RE = re.compile(r'^[A-Z]{4}0[A-Z0-9]{6}$')
@@ -66,6 +67,17 @@ class EmployeeForm(forms.ModelForm):
         self.fields['perm_district'].queryset = District.objects.select_related('state').order_by('name')
         if self.instance.pk:
             self.fields['employeecode'].disabled = True      # the code is the payroll key
+        banks = list(BankName.objects.order_by('name').values_list('name', flat=True))
+        if banks:                                            # dropdown from the bank master (run seed_banks if empty)
+            current = self.initial.get('bank_name') or getattr(self.instance, 'bank_name', '')
+            if current and current not in banks:
+                banks.append(current)                        # keep an older free-text bank selectable
+            self.fields['bank_name'] = forms.ChoiceField(
+                label='Bank name', choices=[('', 'Select bank')] + [(b, b) for b in banks])
+        for f in self.fields.values():                       # Django's Textarea defaults to 40 cols x 10 rows
+            if isinstance(f.widget, forms.Textarea):
+                f.widget.attrs.pop('cols', None)
+                f.widget.attrs['rows'] = 2
         _style(self)
 
     def _digits(self, name, lengths):

@@ -15,12 +15,13 @@
   @media (max-width:520px){.cf-fields{grid-template-columns:1fr}}
 </style>
 <div class="section-header"><h2>{{ page_title }}</h2></div>
+{% if fill_label %}<p><button type="button" id="cf-fill" class="button">{{ fill_label }}</button></p>{% endif %}
 <form method="post">
   {% csrf_token %}
   {{ form.non_field_errors }}
   <div class="cf-grid">
     {% for c in cards %}
-    <div class="cf-card">
+    <div class="cf-card"{% if c.mode %} data-mode="{{ c.mode }}"{% endif %}>
       <h3>{{ c.title }}</h3>
       {% if c.hint %}<p class="cf-hint">{{ c.hint }}</p>{% endif %}
       <div class="cf-fields">
@@ -46,4 +47,26 @@
     <a href="{% url cancel_url %}" class="button">Cancel</a>
   </div>
 </form>
+{% if toggle_switch or fill_values %}
+{{ fill_values|json_script:"cf-fill-values" }}
+<script>
+(function () {
+  var sw = document.getElementById('id_{{ toggle_switch }}');
+  function apply() {
+    var on = sw && sw.checked;
+    document.querySelectorAll('.cf-card[data-mode]').forEach(function (card) {
+      var hide = (card.dataset.mode === 'daily' && !on) || (card.dataset.mode === 'regular' && on);
+      card.style.display = hide ? 'none' : '';
+      card.querySelectorAll('input,select,textarea').forEach(function (el) { el.disabled = hide; });
+    });
+  }
+  if (sw) { sw.addEventListener('change', apply); apply(); }
+  var btn = document.getElementById('cf-fill'), el = document.getElementById('cf-fill-values');
+  if (btn && el) btn.addEventListener('click', function () {
+    var v = JSON.parse(el.textContent);
+    Object.keys(v).forEach(function (k) { var i = document.getElementById('id_' + k); if (i) i.value = v[k]; });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -9,6 +9,7 @@ from django.urls import path
 from Capp.direct import bonus as bn
 from Capp.direct import challans as ch
 from Capp.direct import checklist as ck
+from Capp.direct import compliance as cm
 from Capp.direct import contract_labour as cl
 from Capp.direct import factory as fa
 from Capp.direct import fnf
@@ -23,6 +24,7 @@ from Capp.direct import views as dv
 urlpatterns = [
     # ── Dashboard / month-end checklist / statutory setup ────────────────────
     path('direct/dashboard/', dv.direct_dashboard, name='capp_dir_dashboard'),
+    path('direct/compliance/<int:pk>/filed/', cm.capp_dir_compliance_filed, name='capp_dir_compliance_filed'),
     path('direct/checklist/', ck.capp_dir_checklist, name='capp_dir_checklist'),
     path('direct/statutory/', st.capp_dir_statutory, name='capp_dir_statutory'),
 
