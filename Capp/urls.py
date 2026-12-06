@@ -37,7 +37,7 @@ from Capp.masters import (
     capp_company_details,
     capp_branch_list, capp_branch_edit, capp_branch_delete,
     capp_department_list, capp_department_edit, capp_department_delete,
-    capp_designation_list, capp_designation_edit, capp_designation_delete,
+    capp_designation_list, capp_designation_edit, capp_designation_delete, capp_designation_apply_rates,
 )
 
 urlpatterns = [
@@ -98,6 +98,7 @@ urlpatterns = [
     path('masters/departments/<int:pk>/delete/', capp_department_delete, name='capp_department_delete'),
     path('masters/designations/', capp_designation_list, name='capp_designation_list'),
     path('masters/designations/add/', capp_designation_edit, name='capp_designation_add'),
+    path('masters/designations/apply-rates/', capp_designation_apply_rates, name='capp_designation_apply_rates'),
     path('masters/designations/<int:pk>/edit/', capp_designation_edit, name='capp_designation_edit'),
     path('masters/designations/<int:pk>/delete/', capp_designation_delete, name='capp_designation_delete'),
     path('masters/bank-formats/', capp_bankformat_list, name='capp_bankformat_list'),

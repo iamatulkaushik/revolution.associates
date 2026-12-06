@@ -207,11 +207,11 @@ def capp_company_details(request):
 
 # ── Generic CRUD plumbing ─────────────────────────────────────────────────────
 
-def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, pk):
+def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, pk, extra=None):
     rows = [{'pk': getattr(o, pk), 'cells': row(o)} for o in qs]
     return render(request, 'Capp/masters/list.html', {
         'page_title': title, 'columns': columns, 'rows': rows, 'add_url': add_url,
-        'edit_name': edit_name, 'delete_name': delete_name,
+        'edit_name': edit_name, 'delete_name': delete_name, **(extra or {}),
     })
 
 
@@ -324,16 +324,43 @@ def capp_department_delete(request, pk):
 
 # ── Designation ───────────────────────────────────────────────────────────────
 
+def _zero_rate_designations(company):
+    return designation.objects.filter(company=company, is_deleted=False, ed_epf_per=0, er_epf_per=0,
+                                      ed_esi_per=0, er_esi_per=0)
+
+
 @masters_required
 def capp_designation_list(request):
     qs = designation.objects.filter(company=request.owned_company, is_deleted=False) \
         .order_by('designationname')
+    n_zero = _zero_rate_designations(request.owned_company).count()
     return _list(request, title='Designations', qs=qs, pk='designationid',
                  columns=['Designation', 'Daily wage?', 'Basic', 'HRA', 'DA', 'Active'],
                  row=lambda d: [d.designationname, 'Yes' if d.is_dailywage else 'No',
                                 d.basicpay, d.hra, d.da, 'Yes' if d.is_active else 'No'],
                  add_url='capp_designation_add', edit_name='capp_designation_edit',
-                 delete_name='capp_designation_delete')
+                 delete_name='capp_designation_delete',
+                 extra={'notice': (f'{n_zero} designation(s) have 0% EPF and ESI. Payslips for their employees '
+                                   f'show no EPF/ESI deduction, while the ECR and challan still compute them.')
+                        if n_zero else '',
+                        'notice_action': 'capp_designation_apply_rates',
+                        'notice_label': 'Apply current statutory rates to these'})
+
+
+@masters_required
+def capp_designation_apply_rates(request):
+    """POST: give every designation whose EPF and ESI percentages are all 0 today's statutory rates."""
+    if request.method != 'POST':
+        return redirect('capp_designation_list')
+    n = 0
+    for d in _zero_rate_designations(request.owned_company):
+        for k, v in DESIGNATION_RATE_DEFAULTS.items():
+            setattr(d, k, v)
+        d.save()
+        n += 1
+    log_action(request, 'apply_statutory_rates', None, f'{n} designations')
+    messages.success(request, f'Statutory rates applied to {n} designation(s).')
+    return redirect('capp_designation_list')
 
 
 def _inr(x):

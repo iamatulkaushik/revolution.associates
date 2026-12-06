@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 
 from Aapp.app.branch_department import department
 from Aapp.app.designation import designation
+from revolution.statutory_rates import DESIGNATION_RATE_DEFAULTS
 from Aapp.app.employee import employee
 from Capp.billing_models import ClientEmployee
 
@@ -253,6 +254,7 @@ def apply(rows, company, branch, user, gender='Male', client=None):
                 if not desig:
                     zero = {f.name: Decimal('0') for f in designation._meta.fields
                             if f.get_internal_type() == 'DecimalField' and not f.has_default()}
+                    zero.update(DESIGNATION_RATE_DEFAULTS)     # EPF 12/13, ESI 0.75/3.25, LWF 0.2/0.4
                     zero.update(basicpay=d['basic'], hra=d['hra'], other1=d['other'])
                     desig = designation.objects.create(
                         company=company, designationname=d['designation'],

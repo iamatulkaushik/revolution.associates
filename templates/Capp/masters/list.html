@@ -5,6 +5,12 @@
   <h2>{{ page_title }}</h2>
   <div class="section-actions"><a href="{% url add_url %}" class="button">+ Add</a></div>
 </div>
+{% if notice %}
+<div class="readonly-notice" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-left-color:#c1121f">
+  <span>{{ notice }}</span>
+  <form method="post" action="{% url notice_action %}">{% csrf_token %}<button class="button btn-primary" type="submit">{{ notice_label }}</button></form>
+</div>
+{% endif %}
 <div class="card">
   {% if rows %}
   <div class="table-wrap">

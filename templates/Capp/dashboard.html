@@ -36,7 +36,8 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--sp-3)">
       {% if access.wages %}
         {% if latest_payroll and latest_payroll.final %}
-        <a href="{% url 'capp_ent_dl_sheet_xlsx' latest_payroll.batch.month latest_payroll.batch.year %}" class="button btn-primary">Salary Sheet (Excel)</a>
+        <a href="{% url 'capp_ent_dl_sheet_xlsx' latest_payroll.batch.month latest_payroll.batch.year %}" class="button btn-primary">Salary Sheet - Full (Excel)</a>
+        <a href="{% url 'capp_ent_dl_sheet_party_xlsx' latest_payroll.batch.month latest_payroll.batch.year %}" class="button btn-primary">Salary Sheet - Party A4 (Excel)</a>
         <a href="{% url 'capp_ent_dl_abstract_xlsx' latest_payroll.batch.month latest_payroll.batch.year %}" class="button btn-primary">Salary Abstract (Excel)</a>
         {% endif %}
         <a href="{% url 'capp_salary_sheet' %}" class="button">Salary Sheet PDF</a>

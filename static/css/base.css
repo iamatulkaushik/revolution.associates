@@ -265,7 +265,7 @@ img{max-width:100%;display:block}
 label{font-size:13px;font-weight:500;color:var(--c-text);margin-bottom:var(--sp-1);    display: inline-flex;    
   min-width: 100px;    flex-direction: row;    justify-content: space-between;    align-items: center;}
 input[type="text"],input[type="password"],input[type="email"],
-input[type="date"],input[type="url"],input[type="tel"],
+input[type="date"],input[type="url"],input[type="tel"],input[inputmode="decimal"],
 input[type="number"],select,textarea{
   font-family:var(--font-body);font-size:14px;color:var(--c-text);
   background:var(--c-bg);border:1.5px solid var(--c-border);
@@ -379,6 +379,8 @@ a.inactive:hover,.action-delete:hover{background:var(--c-danger);color:#fff;bord
   z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px);
 }
 .company-popup.active{display:flex}
+.company-grid{display: inline-flex;}
+.company-card{position: relative; display: inline-block; padding:0 5px; border: var(--c-border) 2px solid;}
 .popup-card{
   background:var(--c-surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);
   width:min(440px,90vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;

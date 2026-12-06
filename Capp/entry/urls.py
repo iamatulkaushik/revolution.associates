@@ -35,6 +35,8 @@ urlpatterns = [
     path('downloads/sheet/<int:month>/<int:year>/', dl.capp_ent_dl_sheet, name='capp_ent_dl_sheet'),
     path('downloads/abstract/<int:month>/<int:year>/', dl.capp_ent_dl_abstract, name='capp_ent_dl_abstract'),
     path('downloads/sheet/<int:month>/<int:year>/xlsx/', xl.capp_ent_dl_sheet_xlsx, name='capp_ent_dl_sheet_xlsx'),
+    path('downloads/sheet/<int:month>/<int:year>/xlsx-party/', xl.capp_ent_dl_sheet_party_xlsx,
+         name='capp_ent_dl_sheet_party_xlsx'),
     path('downloads/abstract/<int:month>/<int:year>/xlsx/', xl.capp_ent_dl_abstract_xlsx,
          name='capp_ent_dl_abstract_xlsx'),
     path('downloads/slip/<int:slip_id>/', dl.capp_ent_dl_slip, name='capp_ent_dl_slip'),

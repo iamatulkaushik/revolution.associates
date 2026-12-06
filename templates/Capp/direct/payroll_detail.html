@@ -4,7 +4,7 @@
 <div class="section-header"><h2>Payroll: {{ label }}</h2></div>
 
 <div class="card" style="margin-bottom:var(--sp-4)"><div class="card-body">
-  <p><strong>Status:</strong> {{ batch.status }}
+  <p><strong>Status:</strong> {{ batch.status }}<br/>
     {% if locked %}<span class="text-muted text-sm"> (locked: cannot be processed again. Ask your associate if it must be changed.)</span>{% endif %}</p>
   <table class="table">
     <tr><td>Employees</td><td>{{ batch.total_employees }}</td></tr>
@@ -46,7 +46,7 @@
 <div class="card"><div class="card-body">
   <h3>Salary slips</h3>
   {% if slips %}
-  <table class="table">
+  <table class="data-table">
     <thead><tr><th>Code</th><th>Name</th><th>Gross</th><th>Deductions</th><th>Net pay</th></tr></thead>
     <tbody>
     {% for s in slips %}
