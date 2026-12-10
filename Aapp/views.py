@@ -10,7 +10,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.http import JsonResponse
 
 from Aapp.app.branch_department import branch, department
-from Sapp.app.company import Company
+from Sapp.app.company import Company, allowed_companies
 from Sapp.app.user import UserProfile, associateuser, SubUser, can_user_access_system, AssociateOfficeImage
 from Sapp.app.license import License
 from Sapp.app.password_reset import handle_reset_request, handle_reset_confirm
@@ -310,30 +310,17 @@ def select_company(request):
         except (ValueError, TypeError):
             return JsonResponse({'status': 'error', 'message': 'Invalid company_id.'}, status=400)
 
-        # Determine which companies this user is allowed to access
-        user = request.user
-        allowed_company_ids = None
-
-        if hasattr(user, 'associate_profile'):
-            allowed_company_ids = set(
-                user.associate_profile.companyid.values_list('company_id', flat=True)
+        # Fail closed: only superusers, associates and sub-users get a company list. Everyone else
+        # (for example a Capp owner or a Cx user) has no companies and cannot select any.
+        if not allowed_companies(request.user).filter(company_id=company_id).exists():
+            logger.warning(
+                "Unauthorised company selection: user='%s' attempted company_id=%s",
+                request.user.username, company_id,
             )
-        elif hasattr(user, 'subuser_profile'):
-            allowed_company_ids = set(
-                user.subuser_profile.companyid.values_list('company_id', flat=True)
+            return JsonResponse(
+                {'status': 'error', 'message': 'You do not have access to this company.'},
+                status=403,
             )
-
-        # Superusers may select any company
-        if allowed_company_ids is not None and not user.is_superuser:
-            if company_id not in allowed_company_ids:
-                logger.warning(
-                    "Unauthorised company selection: user='%s' attempted company_id=%s",
-                    user.username, company_id,
-                )
-                return JsonResponse(
-                    {'status': 'error', 'message': 'You do not have access to this company.'},
-                    status=403,
-                )
 
         request.session['selected_company_id'] = company_id
         return JsonResponse({'status': 'success', 'company_id': company_id})
@@ -346,7 +333,7 @@ def get_selected_company(request):
     company_id = request.session.get('selected_company_id')
     if company_id:
         try:
-            company = Company.objects.get(company_id=company_id)
+            company = allowed_companies(request.user).get(company_id=company_id)
             return JsonResponse({
                 'company_id': company.company_id,
                 'company_name': company.company_name,

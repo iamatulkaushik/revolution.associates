@@ -2,7 +2,8 @@ from django.db import models
 from django import forms
 from django.contrib.auth.models import User
 from django.db import migrations
-from Sapp.app.company import Company
+from django.contrib.auth.decorators import login_required
+from Sapp.app.company import Company, allowed_companies
 from Sapp.app.user import associateuser
 from django.shortcuts import get_object_or_404, redirect, render
 # Designation model to store job titles and descriptions
@@ -207,21 +208,27 @@ class createDesignationForm(forms.Form):
             'is_deleted': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             }
 
+def _selected_company(request):
+    """The session company, only if this user is allowed to use it (None otherwise)."""
+    company_id = request.session.get('selected_company_id')
+    if not company_id:
+        return None
+    return allowed_companies(request.user).filter(company_id=company_id).first()
+
+
+@login_required
 def list_designation(request):
-    selected_company_id = request.session.get('selected_company_id')
-    if not selected_company_id:
+    selected_company = _selected_company(request)
+    if selected_company is None:
         return render(request, 'Aapp/works/list_designation.html', {'designations': []})
-    
-    selected_company = Company.objects.get(company_id=selected_company_id)
     designations = designation.objects.filter(company=selected_company, is_deleted=False)
     return render(request, 'Aapp/works/list_designation.html', {'designations': designations})
 
+@login_required
 def create_designation(request):
-    selected_company_id = request.session.get('selected_company_id')
-    if not selected_company_id:
+    selected_company = _selected_company(request)
+    if selected_company is None:
         return render(request, 'Aapp/works/create_designation.html', {})
-    
-    selected_company = Company.objects.get(company_id=selected_company_id)
     
     if request.method == 'POST':
         designationname = request.POST.get('designationname')
@@ -276,12 +283,13 @@ def create_designation(request):
     
     return render(request, 'Aapp/works/create_designation.html', {})
 
+@login_required
 def alter_designation(request, designation_id):
-    selected_company_id = request.session.get('selected_company_id')
-    if not selected_company_id:
+    selected_company = _selected_company(request)
+    if selected_company is None:
         return render(request, 'Aapp/works/alter_designation.html', {'designation': None})
     
-    designation_instance = get_object_or_404(designation, designationid=designation_id, company__company_id=selected_company_id)
+    designation_instance = get_object_or_404(designation, designationid=designation_id, company=selected_company)
     
     if request.method == 'POST':
         designation_instance.designationname = request.POST.get('designationname')
@@ -296,12 +304,13 @@ def alter_designation(request, designation_id):
     
     return render(request, 'Aapp/works/alter_designation.html', {'designation': designation_instance})
 
+@login_required
 def disable_designation(request, designation_id):
-    selected_company_id = request.session.get('selected_company_id')
-    if not selected_company_id:
+    selected_company = _selected_company(request)
+    if selected_company is None:
         return render(request, 'Aapp/works/disable_designation.html', {'designation': None})
     
-    designation_instance = get_object_or_404(designation, designationid=designation_id, company__company_id=selected_company_id)
+    designation_instance = get_object_or_404(designation, designationid=designation_id, company=selected_company)
     
     if request.method == 'POST':
         designation_name = designation_instance.designationname

@@ -15,10 +15,9 @@
 
 <div class="container">
     <div class="header">
-        <h2>Sub Users Management</h2>
-        <a href="{% url 'create_subuser' %}" class="button btn-primary">+ Create Sub User</a>
+        <h2>Sub Users Management</h2><a href="{% url 'create_subuser' %}" class="button btn-primary">+ Create Sub User</a>
     </div>
-    <table class="table">
+    <table class="data-table">
         <thead>
             <tr>
                 <th>Name</th>
@@ -53,10 +52,9 @@
                 <td>{{subuser.created_at|date:"M d, Y"}}</td>
                 <td>
                     <div class="actions">
-                        <a href="{% url 'sapp_alter_subuser' subuser.id %}" class="button">Edit</a>
-                        <a href="{% url 'disable_suspend_subuser' subuser.id %}"
-                            class="button">Manage</a>
-                        <a href = "{% url 'delete_subuser' subuser.id %}" class="button">Delete</a>
+                        <a href="{% url 'sapp_alter_subuser' subuser.id %}" class="edit"></a>
+                        <a href="{% url 'disable_suspend_subuser' subuser.id %}" class="manage"></a>
+                        <a href = "{% url 'delete_subuser' subuser.id %}" class="delete"></a>
                     </div>
                 </td>
             </tr>

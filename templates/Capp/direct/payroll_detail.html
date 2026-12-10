@@ -3,8 +3,19 @@
 {% block content %}
 <div class="section-header"><h2>Payroll: {{ label }}</h2></div>
 
+{% if diagnostics %}
+<div class="readonly-notice" style="border-left-color:#c1121f">
+  <strong>Check before finalizing: deductions may be missing</strong>
+  <ul style="margin:6px 0 0 18px">
+    {% for msg, url_name, label_ in diagnostics %}
+    <li>{{ msg }} {% if url_name %}<a href="{% url url_name %}">{{ label_ }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 <div class="card" style="margin-bottom:var(--sp-4)"><div class="card-body">
-  <p><strong>Status:</strong> {{ batch.status }}<br/>
+  <p><strong>Status:</strong> {{ batch.status }}
     {% if locked %}<span class="text-muted text-sm"> (locked: cannot be processed again. Ask your associate if it must be changed.)</span>{% endif %}</p>
   <table class="table">
     <tr><td>Employees</td><td>{{ batch.total_employees }}</td></tr>

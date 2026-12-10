@@ -338,6 +338,18 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 
+def allowed_companies(user):
+    """Companies this user may see or change. Fail closed: anyone who is not a superuser,
+    associate or sub-user (for example a Capp owner or a Cx user) gets none."""
+    if user.is_superuser:
+        return Company.objects.all()
+    if hasattr(user, 'associate_profile'):
+        return user.associate_profile.companyid.all()
+    if hasattr(user, 'subuser_profile'):
+        return user.subuser_profile.companyid.all()
+    return Company.objects.none()
+
+
 @login_required
 def select_company(request):
     """Select default company for associate/operator user"""
@@ -384,7 +396,7 @@ def get_selected_company(request):
     company_id = request.session.get('selected_company_id')
     if company_id:
         try:
-            company = Company.objects.get(company_id=company_id)
+            company = allowed_companies(request.user).get(company_id=company_id)
             return JsonResponse({
                 'company_id': company.company_id,
                 'company_name': company.company_name,
@@ -459,7 +471,7 @@ def alter_company_associate(request, company_id):
     from django.contrib import messages
     from django.shortcuts import get_object_or_404
     
-    company = get_object_or_404(Company, company_id=company_id)
+    company = get_object_or_404(allowed_companies(request.user), company_id=company_id)
     
     if request.method == 'POST':
         company.start_date = request.POST.get('start_date')
@@ -510,7 +522,7 @@ def mark_inactive_company(request, company_id):
     from django.shortcuts import get_object_or_404
     from datetime import date
     
-    company = get_object_or_404(Company, company_id=company_id)
+    company = get_object_or_404(allowed_companies(request.user), company_id=company_id)
     
     if request.method == 'POST':
         company.shut_date = date.today()
@@ -529,7 +541,9 @@ def create_company_statutory(request):
     if not selected_company_id:
         return render(request, 'Aapp/company/create_statutory.html', {})
     
-    selected_company = Company.objects.get(company_id=selected_company_id)
+    selected_company = allowed_companies(request.user).filter(company_id=selected_company_id).first()
+    if selected_company is None:
+        return render(request, 'Aapp/company/create_statutory.html', {})
     
     if request.method == 'POST':
         company_statury.objects.create(
@@ -572,7 +586,7 @@ def alter_company_statutory(request, company_id):
     if not selected_company_id:
         return render(request, 'Aapp/company/alter_statutory.html', {'statutory': None})
     
-    company = get_object_or_404(Company, company_id=company_id)
+    company = get_object_or_404(allowed_companies(request.user), company_id=company_id)
     statutory, created = company_statury.objects.get_or_create(company=company)
     
     if request.method == 'POST':

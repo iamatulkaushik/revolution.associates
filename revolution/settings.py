@@ -72,10 +72,14 @@ MIDDLEWARE = [
     'Capp.middleware.CompanyOwnerMiddleware',
     'Cxapp.middleware.CxCompanyMiddleware',
     'Cxapp.middleware.CxLicenseMiddleware',
+    'revolution.app.portal_guard.PortalRoleMiddleware',      # role gate per portal (Aapp, Capp, Sapp)
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django_hosts.middleware.HostsResponseMiddleware',
 ]
+
+# Where @login_required sends anonymous users. Every portal (Aapp, Capp, Sapp, Cxapp) serves its login at /login/.
+LOGIN_URL = '/login/'
 
 ROOT_URLCONF = 'revolution.urls'
 # settings.py

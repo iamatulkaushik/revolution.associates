@@ -76,11 +76,46 @@ def capp_dir_payroll(request):
     })
 
 
+def payroll_diagnostics(company, batch):
+    """Plain-language reasons why EPF/ESI may be missing from this batch's slips.
+    Each item: (message, url name or None, link label)."""
+    from Aapp.app.employee import employee
+    from Aapp.app.statutory_gates import get_company_gates
+    gates = get_company_gates(company)
+    out = []
+    if not gates['epf']:
+        out.append(('EPF is switched off: no EPF registration number is saved for the company, '
+                    'so no EPF is deducted or shown on slips.', 'capp_dir_statutory', 'Add EPF number'))
+    if not gates['esi']:
+        out.append(('ESI is switched off: no ESIC registration number is saved for the company, '
+                    'so no ESI is deducted or shown on slips.', 'capp_dir_statutory', 'Add ESIC number'))
+    emps = employee.objects.filter(pk__in=salary_slip.objects.filter(processing_id=batch)
+                                   .values_list('employee_id', flat=True)).select_related('designationID')
+    zero = {e.designationID_id for e in emps
+            if not any([e.designationID.ed_epf_per, e.designationID.er_epf_per,
+                        e.designationID.ed_esi_per, e.designationID.er_esi_per])}
+    if zero and (gates['epf'] or gates['esi']):
+        out.append((f'{len(zero)} designation(s) used in this batch have 0% EPF and ESI.',
+                    'capp_designation_list', 'Fix designations'))
+    if gates['epf']:
+        n = sum(1 for e in emps if not e.uan_number)
+        if n:
+            out.append((f'{n} employee(s) have no UAN, so no EPF is deducted for them.', 'capp_employee_list',
+                        'Open employees'))
+    if gates['esi']:
+        n = sum(1 for e in emps if not e.esic_number)
+        if n:
+            out.append((f'{n} employee(s) have no ESIC number, so no ESI is deducted for them.',
+                        'capp_employee_list', 'Open employees'))
+    return out
+
+
 @direct_perm('payroll.process')
 def capp_dir_payroll_detail(request, pk):
     batch = _batch(request, pk)
     return render(request, 'Capp/direct/payroll_detail.html', {
         'batch': batch, 'label': _label(batch),
+        'diagnostics': payroll_diagnostics(request.owned_company, batch) if batch.total_employees else [],
         'slips': salary_slip.objects.filter(processing_id=batch).select_related('employee_id')
                  .order_by('employee_id__name'),
         'errors': request.session.pop(ERR_KEY, []),
@@ -111,6 +146,8 @@ def capp_dir_payroll_process(request, pk):
     log_action(request, 'payroll.process', batch,
                f'{_label(batch)}: processed {processed}, skipped {skipped}')
     messages.success(request, f'Salary processed: {processed} employees. Skipped: {skipped}.')
+    if payroll_diagnostics(request.owned_company, batch):
+        messages.warning(request, 'Some deductions may be missing. See the notes on this page.')
     return redirect('capp_dir_payroll_detail', pk=batch.pk)
 
 

@@ -1,7 +1,6 @@
 {% extends "Sapp/base.html" %}
 {% block title %}Licenses{% endblock %}
 {% block additionalcss_js %}
-
 {% endblock %}
 {% block content %}
 {% if messages %}
@@ -11,7 +10,6 @@
 {% endfor %}
 </div>
 {% endif %}
-
 <div class="container">
 <div class="header">
 <h2>License Management</h2>
@@ -37,8 +35,8 @@
 <p><strong>Days Left:</strong> {% if license.is_expired %}Expired{% else %}{{license.expiry_date|timeuntil}}{% endif %}</p>
 </div>
 <div class="license-actions">
-<a href="{% url 'alter_license' license.license_id %}" class="action-edit">Edit</a>
-<a href="{% url 'revoke_suspend_license' license.license_id %}" class="action-delete">
+<a href="{% url 'alter_license' license.license_id %}" class="edit"></a>
+<a href="{% url 'revoke_suspend_license' license.license_id %}" class="delete">
 {% if license.status == 'active' %}Suspend/Revoke{% elif license.status == 'suspended' %}Activate{% else %}View{% endif %}
 </a>
 </div>
