@@ -180,7 +180,6 @@ def list_minwages_returns(request):
     })
 
 
-@login_required
 def _compute_minwages_totals(company, year):
     from decimal import Decimal
     from Aapp.app.salary_processing import salary_slip
@@ -310,7 +309,6 @@ def list_pow_returns(request):
     })
 
 
-@login_required
 def _compute_pow_totals(company, year):
     from decimal import Decimal
     from Aapp.app.salary_processing import salary_slip

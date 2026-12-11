@@ -47,8 +47,8 @@
           <td>₹{{ d.da }}</td>
           <td>{{ d.employee_count }}</td>
           <td>
-            <a href="{% url 'view_salary_structure' d.designationid %}" class="action-edit">View</a>
-            | <a href="{% url 'alter_designation' d.designationid %}" class="action-edit">Edit</a>
+            <a href="{% url 'view_salary_structure' d.designationid %}" class="edit">View</a>
+            | <a href="{% url 'alter_designation' d.designationid %}" class="edit">Edit</a>
           </td>
         </tr>
         {% endfor %}

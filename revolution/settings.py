@@ -32,6 +32,7 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-fallback-dev-k
 FIELD_ENCRYPTION_KEY = os.environ.get('FIELD_ENCRYPTION_KEY', 'xR9gxHjMRuaYcZBisFbIYKaVrVc3dYpXYJsmV77oCPs')
 FIELD_ENCRYPTION_ALGORITHM = 'xchacha20'  # or 'aes-gcm'
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False') == 'True'
+CSRF_FAILURE_VIEW = 'revolution.error_views.custom_403_csrf'
 ALLOWED_HOSTS = [
     'localhost', '127.0.0.1', 'aapp.localhost', 'capp.localhost', 'sapp.localhost', 'cxapp.localhost',
     'www.localhost', 'admin.localhost',
@@ -71,10 +72,14 @@ MIDDLEWARE = [
     'Capp.middleware.CompanyOwnerMiddleware',
     'Cxapp.middleware.CxCompanyMiddleware',
     'Cxapp.middleware.CxLicenseMiddleware',
+    'revolution.app.portal_guard.PortalRoleMiddleware',      # role gate per portal (Aapp, Capp, Sapp)
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django_hosts.middleware.HostsResponseMiddleware',
 ]
+
+# Where @login_required sends anonymous users. Every portal (Aapp, Capp, Sapp, Cxapp) serves its login at /login/.
+LOGIN_URL = '/login/'
 
 ROOT_URLCONF = 'revolution.urls'
 # settings.py

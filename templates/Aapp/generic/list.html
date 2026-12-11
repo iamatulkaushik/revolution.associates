@@ -58,7 +58,7 @@
           {% if row.actions %}
           <td><div class="action-cell">
             {% for action in row.actions %}
-            <a href="{{ action.url }}" class="{% if action.css == 'delete' %}action-delete{% else %}action-edit{% endif %}">{{ action.label }}</a>
+            <a href="{{ action.url }}" class="{% if action.css == 'delete' %}delete{% elif action.css == 'edit' %}edit{% elif action.css == 'downloadtxt' %}downloadtxt{% elif action.css == 'downloadxls' %}downloadxls{% elif action.css == 'epfpdf' %}epfpdf{% elif action.css == 'esipdf' %}esipdf{% endif %}">{{ action.label }}</a>
             {% endfor %}
           </div></td>
           {% endif %}

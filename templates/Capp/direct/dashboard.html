@@ -1,0 +1,338 @@
+{% extends 'Capp/base.html' %}
+{% load capp_direct %}
+{% block title %}Payroll Home{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* DIRECT dashboard. All classes are dd-* so nothing leaks into other Capp pages. */
+  .dd-stack{display:flex;flex-direction:column;gap:var(--sp-5)}
+  .dd-row{display:grid;gap:var(--sp-5);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .dd-row-wide{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
+  @media (max-width:900px){.dd-row-wide{grid-template-columns:minmax(0,1fr)}}
+  .dd-muted{color:var(--c-muted);font-size:13px}
+  .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .dd-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-4)}
+  .dd-head h2{margin:0}
+  .dd-period{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+  .dd-period select{min-height:36px;padding:0 var(--sp-3);border:1px solid var(--c-border);border-radius:var(--r-sm);background:var(--c-surface);color:var(--c-text);font:inherit}
+
+  /* chips: colour is never the only signal, every chip carries text */
+  .dd-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:var(--r-full);font-size:12px;font-weight:600;line-height:20px;white-space:nowrap}
+  .dd-chip.ok{background:#e0f4ef;color:#0f5f54}
+  .dd-chip.wait{background:#fdf0dc;color:#7a4410}
+  .dd-chip.block{background:#fdecea;color:#8a1c26}
+  .dd-chip.idle{background:#eceff3;color:#3d4a5c}
+
+  /* cycle tracker */
+  .dd-tracker-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-4);margin-bottom:var(--sp-5)}
+  .dd-steps{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-4);grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .dd-step{border-top:4px solid var(--c-border);padding-top:var(--sp-3);display:flex;gap:var(--sp-3);align-items:flex-start}
+  .dd-step.done{border-top-color:var(--c-success)}
+  .dd-step.current{border-top-color:var(--capp-green)}
+  .dd-step.blocked{border-top-color:var(--c-danger)}
+  .dd-dot{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#eceff3;color:#3d4a5c}
+  .dd-step.done .dd-dot{background:var(--c-success);color:#fff}
+  .dd-step.current .dd-dot{background:var(--capp-green);color:#fff}
+  .dd-step.blocked .dd-dot{background:var(--c-danger);color:#fff}
+  .dd-step b{display:block;font-size:14px}
+  .dd-step small{display:block;color:var(--c-muted);font-size:12px;margin-top:2px}
+  .dd-step.blocked small{color:#8a1c26;font-weight:600}
+
+  /* quick action tiles */
+  .dd-tiles{display:grid;gap:var(--sp-4);grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .dd-tile{display:flex;gap:var(--sp-3);align-items:center;min-height:64px;padding:var(--sp-3) var(--sp-4);background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-md);color:var(--c-text);text-decoration:none;box-shadow:var(--shadow-sm)}
+  a.dd-tile:hover{border-color:var(--capp-green);box-shadow:var(--shadow-md)}
+  a.dd-tile:focus-visible{outline:2px solid var(--capp-green);outline-offset:2px}
+  .dd-tile.locked{background:#f2f4f7;border-style:dashed;color:#4a5668;box-shadow:none}
+  .dd-tile-icon{flex:0 0 40px;height:40px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;background:rgba(42,157,143,.12);color:#1b6f64}
+  .dd-tile.locked .dd-tile-icon{background:#e2e6ec;color:#4a5668}
+  .dd-tile b{display:block;font-size:14px}
+  .dd-tile small{display:block;font-size:12px;color:var(--c-muted)}
+  .dd-tile.locked small{color:#4a5668}
+
+  /* lists inside cards */
+  .dd-list{list-style:none;margin:0;padding:0}
+  .dd-item{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);padding:var(--sp-3) 0;border-top:1px solid var(--c-border)}
+  .dd-item:first-child{border-top:0;padding-top:0}
+  .dd-item .grow{flex:1 1 200px;min-width:0}
+  .dd-item .grow b{display:block;font-size:14px}
+  .dd-count{flex:0 0 40px;height:40px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+  .dd-count.block{background:#fdecea;color:#8a1c26}
+  .dd-count.wait{background:#fdf0dc;color:#7a4410}
+  .dd-link{font-weight:600;font-size:13px;color:#1b6f64;text-decoration:underline}
+  .dd-soon{font-size:12px;color:var(--c-muted)}
+  .dd-empty{padding:var(--sp-4) 0;color:var(--c-muted);font-size:13px}
+  .dd-date{flex:0 0 48px;text-align:center;border-radius:var(--r-sm);background:#eceff3;padding:4px 0;font-size:12px;font-weight:600;color:#3d4a5c;line-height:1.2}
+  .dd-date b{display:block;font-size:16px;color:var(--c-text)}
+
+  /* statutory bars */
+  .dd-bar-row{margin-bottom:var(--sp-4)}
+  .dd-bar-row:last-child{margin-bottom:0}
+  .dd-bar-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+  .dd-bar{height:10px;border-radius:5px;background:#e4e9ef;overflow:hidden}
+  .dd-bar span{display:block;height:100%;background:var(--capp-green);border-radius:5px}
+
+  /* attendance counts */
+  .dd-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3);margin-bottom:var(--sp-3)}
+  .dd-counts div{border-radius:var(--r-md);padding:var(--sp-3);font-size:12px;font-weight:600}
+  .dd-counts b{display:block;font-size:22px;line-height:1.1}
+  .dd-counts .p{background:#e0f4ef;color:#0f5f54}
+  .dd-counts .a{background:#fdecea;color:#8a1c26}
+  .dd-counts .o{background:#eceff3;color:#3d4a5c}
+  .dd-avatar{flex:0 0 34px;height:34px;border-radius:50%;background:#dde8f3;color:#1d3557;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dd-stack">
+
+  <!-- Header and period -->
+  <div class="dd-head">
+    <div>
+      <span class="dd-chip idle">Direct company</span>
+      <h2 style="margin-top:var(--sp-2)">Payroll · {{ month_name }} {{ year }}</h2>
+      <p class="dd-muted">{{ owned_company.company_name }}</p>
+    </div>
+    <form method="get" class="dd-period" aria-label="Choose payroll month">
+      <label for="dd-month" class="dd-muted">Month</label>
+      <select id="dd-month" name="month">
+        {% for num, name in months %}<option value="{{ num }}"{% if num == month %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <label for="dd-year" class="dd-muted">Year</label>
+      <select id="dd-year" name="year">
+        {% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="button">Show</button>
+    </form>
+  </div>
+
+  <!-- 1. Payroll cycle tracker -->
+  <section class="card" aria-labelledby="dd-cycle-title">
+    <div class="card-body">
+      <div class="dd-tracker-top">
+        <div>
+          <h3 id="dd-cycle-title" style="margin:0">Payroll cycle
+            <span class="dd-chip {% if tracker.current_step %}wait{% else %}ok{% endif %}" style="margin-left:var(--sp-2)">
+              {% if tracker.current_step %}{{ tracker.done_count }} of {{ tracker.total_steps }} steps done{% else %}All steps done{% endif %}
+            </span>
+          </h3>
+          {% if blocker_count %}<p class="dd-muted">{{ blocker_count }} item{{ blocker_count|pluralize }} must be fixed before payroll can move on.</p>{% endif %}
+        </div>
+        {% if tracker.primary_action %}
+          {% if tracker.href %}
+            <a href="{{ tracker.href }}" class="button btn-primary">{{ tracker.primary_action }}</a>
+          {% else %}
+            <span class="button" aria-disabled="true">{{ tracker.primary_action }} <span class="dd-soon">(coming soon)</span></span>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <ol class="dd-steps">
+        {% for s in tracker.steps %}
+        <li class="dd-step {{ s.status|step_class }}"{% if s.key == tracker.current_step %} aria-current="step"{% endif %}>
+          <span class="dd-dot" aria-hidden="true">{% if s.status == 'DONE' %}&#10003;{% else %}{{ forloop.counter }}{% endif %}</span>
+          <div>
+            <b>{{ s.label }}</b>
+            <small>{% if s.status == 'DONE' %}Done{% elif s.status == 'BLOCKED' %}Blocked{% elif s.status == 'IN_PROGRESS' %}Current{% else %}{{ s.hint }}{% endif %}</small>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+
+  <!-- 2. Quick actions -->
+  <section aria-label="Quick actions">
+    <div class="dd-tiles">
+      {% for t in quick_actions %}
+        {% if t.allowed and t.href %}
+          <a href="{{ t.href }}" class="dd-tile">
+            <span class="dd-tile-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span><b>{{ t.label }}</b></span>
+          </a>
+        {% elif t.allowed %}
+          <div class="dd-tile" aria-disabled="true">
+            <span class="dd-tile-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span><b>{{ t.label }}</b><small>Coming soon</small></span>
+          </div>
+        {% else %}
+          <div class="dd-tile locked" aria-disabled="true">
+            <span class="dd-tile-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+            <span><b>{{ t.label }}</b><small>{{ t.reason }}</small></span>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 3. KPI cards -->
+  <section aria-label="Key figures">
+    <div class="stat-grid" style="margin-bottom:0">
+      <div class="stat-card">
+        <div class="stat-label">Active employees</div>
+        <div class="stat-value">{{ headcount.active }}{% if headcount.plan_limit %}<span class="dd-muted"> / {{ headcount.plan_limit }}</span>{% endif %}</div>
+        <div class="stat-note">{{ headcount.joined }} joined, {{ headcount.exited }} exited this month</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Net payroll{% if net_payroll.batch_status == 'DRAFT' %} (draft){% endif %}</div>
+        {% if net_payroll.value is not None %}
+          <div class="stat-value">{{ net_payroll.value|inr }}</div>
+          <div class="stat-note">
+            {% if net_payroll.change_pct is not None %}{{ net_payroll.change_pct }}% compared with last month{% else %}No previous month to compare{% endif %}
+          </div>
+        {% else %}
+          <div class="stat-value">&mdash;</div>
+          <div class="stat-note">Payroll not run yet</div>
+        {% endif %}
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Statutory liability</div>
+        {% if liability.has_data %}
+          <div class="stat-value">{{ liability.total|inr }}</div>
+          <div class="stat-note">PF, ESI, PT and TDS this cycle</div>
+        {% else %}
+          <div class="stat-value">&mdash;</div>
+          <div class="stat-note">Shown after payroll is processed</div>
+        {% endif %}
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Payslips ready for sign-off</div>
+        <div class="stat-value">{{ payslips.ready }}<span class="dd-muted"> / {{ payslips.total }}</span></div>
+        <div class="stat-note">{% if payslips.locked %}<span class="dd-chip idle">Locked until payroll is approved</span>{% else %}Ready{% endif %}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Needs attention + compliance calendar -->
+  <div class="dd-row dd-row-wide">
+    <section class="card" aria-labelledby="dd-attn-title">
+      <div class="card-header"><h3 id="dd-attn-title">Needs attention</h3></div>
+      <div class="card-body">
+        {% if attention %}
+        <ul class="dd-list">
+          {% for a in attention %}
+          <li class="dd-item">
+            <span class="dd-count {% if a.severity == 'BLOCKER' %}block{% else %}wait{% endif %}" aria-hidden="true">{{ a.count }}</span>
+            <div class="grow">
+              <b>{{ a.title }}</b>
+              <span class="dd-muted">{{ a.count }} item{{ a.count|pluralize }}</span>
+            </div>
+            <span class="dd-chip {% if a.severity == 'BLOCKER' %}block{% else %}wait{% endif %}">{% if a.severity == 'BLOCKER' %}Blocks payroll{% else %}Needs review{% endif %}</span>
+            {% if a.href %}<a href="{{ a.href }}" class="dd-link">Fix now<span class="sr-only"> {{ a.title }}</span></a>{% else %}<span class="dd-soon">Coming soon</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          <p class="dd-empty">Nothing needs attention for {{ month_name }} {{ year }}.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="dd-cal-title">
+      <div class="card-header">
+        <h3 id="dd-cal-title">Compliance calendar</h3>
+        {% if compliance_url %}<div class="card-actions"><a href="{{ compliance_url }}" class="button btn-sm">Open</a></div>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if calendar %}
+        <ul class="dd-list">
+          {% for c in calendar %}
+          <li class="dd-item">
+            <span class="dd-date"><b>{{ c.due_date|date:"d" }}</b>{{ c.due_date|date:"M" }}</span>
+            <div class="grow">
+              <b>{{ c.form }}</b>
+              <span class="dd-muted">{{ c.title }}{% if c.period %} · {{ c.period }}{% endif %}</span>
+              <span class="dd-muted" style="display:block">Due {{ c.due_date|date:"d-m-Y" }}</span>
+            </div>
+            {% if c.status == 'filed' %}<span class="dd-chip ok">Filed</span>
+            {% elif c.status == 'overdue' %}<span class="dd-chip block">Overdue</span>
+            {% elif c.status == 'pending' %}<span class="dd-chip wait">Pending</span>
+            {% else %}<span class="dd-chip idle">Not ready</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          <p class="dd-empty">No filings are listed yet.</p>
+        {% endif %}
+        <p class="dd-muted" style="margin-top:var(--sp-3)">Dates come from your compliance tracker. Check them against current government notifications.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- 5. Liability, attendance, activity -->
+  <div class="dd-row">
+    <section class="card" aria-labelledby="dd-liab-title">
+      <div class="card-header"><h3 id="dd-liab-title">Statutory liability this cycle</h3></div>
+      <div class="card-body">
+        {% if liability.has_data %}
+          {% for p in liability.parts %}
+          <div class="dd-bar-row">
+            <div class="dd-bar-top"><b>{{ p.label }}</b><span>{{ p.amount|inr }}</span></div>
+            <div class="dd-bar" role="img" aria-label="{{ p.label }} is {{ p.bar_pct }} percent of the largest levy"><span style="width:{{ p.bar_pct }}%"></span></div>
+          </div>
+          {% endfor %}
+          <p class="dd-muted">Employee and employer share together. Draft until payroll is approved.</p>
+        {% else %}
+          <p class="dd-empty">Figures appear once payroll has been processed for {{ month_name }}.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="dd-att-title">
+      <div class="card-header"><h3 id="dd-att-title">Attendance snapshot</h3></div>
+      <div class="card-body">
+        {% if attendance.has_data %}
+          <p class="dd-muted" style="margin-bottom:var(--sp-3)">{{ attendance.date|date:"d-m-Y" }}</p>
+          <div class="dd-counts">
+            <div class="p"><b>{{ attendance.present }}</b>Present</div>
+            <div class="a"><b>{{ attendance.absent }}</b>Absent</div>
+            <div class="o"><b>{{ attendance.other }}</b>Leave / off</div>
+          </div>
+          <p class="dd-muted">{{ attendance.late }} arrived late.</p>
+        {% else %}
+          <p class="dd-empty">No punch data for {{ attendance.date|date:"d-m-Y" }}.</p>
+        {% endif %}
+
+        <ul class="dd-list" style="margin-top:var(--sp-3)">
+          {% for d in devices %}
+          <li class="dd-item">
+            <div class="grow">
+              <b>{{ d.name }}</b>
+              <span class="dd-muted">{% if d.last_sync_at %}Last sync {{ d.last_sync_at|date:"d-m-Y H:i" }}{% else %}Never synced{% endif %}</span>
+            </div>
+            {% if d.status == 'synced' %}<span class="dd-chip ok">Synced</span>
+            {% elif d.status == 'offline' %}<span class="dd-chip wait">Offline</span>
+            {% else %}<span class="dd-chip idle">Never synced</span>{% endif %}
+          </li>
+          {% empty %}
+          <li class="dd-empty">No biometric or RFID device is registered.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="dd-act-title">
+      <div class="card-header"><h3 id="dd-act-title">Recent activity</h3></div>
+      <div class="card-body">
+        {% if activity %}
+        <ul class="dd-list">
+          {% for a in activity %}
+          <li class="dd-item">
+            <span class="dd-avatar" aria-hidden="true">{{ a.user.username|slice:":2"|upper }}</span>
+            <div class="grow">
+              <b>{{ a.user.get_full_name|default:a.user.username }}</b>
+              <span class="dd-muted">{{ a.action }}{% if a.detail %} · {{ a.detail }}{% endif %}</span>
+              <span class="dd-muted" style="display:block">{{ a.at|date:"d-m-Y H:i" }}{% if a.ip %} · IP {{ a.ip }}{% endif %}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          <p class="dd-empty">No changes recorded yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+</div>
+{% endblock %}

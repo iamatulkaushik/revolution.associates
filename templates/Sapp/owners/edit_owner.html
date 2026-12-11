@@ -1,0 +1,25 @@
+{% extends "Sapp/base.html" %}
+{% block title %}Edit Owner{% endblock %}
+{% block content %}
+{% if messages %}<div class="messages-container">{% for message in messages %}
+<div class="message-alert {% if message.tags == 'error' %}message-error{% else %}message-success{% endif %}" role="alert">{{ message }}</div>{% endfor %}</div>{% endif %}
+<div class="form-container">
+  <h2>Edit Owner — {{ owner.user.username }}</h2>
+  <p class="text-muted">Company: <strong>{{ owner.company.company_name }}</strong> ({{ owner.company.get_management_mode_display }}) · Status: {{ owner.get_status_display }}</p>
+  {% if form.errors %}<div class="message-alert message-error" role="alert">Please fix the following:
+    {% for f in form %}{% for e in f.errors %}<div>{{ f.label }}: {{ e }}</div>{% endfor %}{% endfor %}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <div class="form-row">
+      {% for f in person_fields %}<div class="form-group"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}</div>{% endfor %}
+    </div>
+    <h3>What this owner can open in Capp</h3>
+    <div class="form-row">
+      {% for f in flag_fields %}<div class="form-group"><label>{{ f }} {{ f.label }}</label></div>{% endfor %}
+    </div>
+    <p class="text-muted">Wages and PDF rights together decide payroll downloads. Masters covers billing too.</p>
+    <button type="submit" class="button btn-primary">Save</button>
+    <a href="{% url 'reset_owner_password' owner.pk %}" class="button">Reset password</a>
+    <a href="{% url 'list_owners' %}" class="button">Back</a>
+  </form>
+</div>
+{% endblock %}

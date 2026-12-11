@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.views.decorators.debug import sensitive_post_parameters
 from datetime import date
-from Sapp.app.user import SubUser, associateuser, create_sub_user, change_subuser_password
+from Sapp.app.user import SubUser, associateuser, create_sub_user, change_subuser_password, delete_subuser_account
 from Sapp.app.license import License
 
 
@@ -65,7 +65,7 @@ def add_subuser(request):
         confirm_pw = request.POST.get('confirm_password', '')
 
         if current >= limit:
-            messages.error(request, f'Sub user limit reached ({limit}). Upgrade your license to add more.')
+            messages.error(request, f'Operator limit reached ({limit}). Upgrade your license to add more.')
         elif not all([username, first_name, email, password]):
             messages.error(request, 'Username, first name, email and password are required.')
         elif password != confirm_pw:
@@ -80,10 +80,10 @@ def add_subuser(request):
                     password=password, associate=associate,
                     role=role, mobile=mobile, address=address
                 )
-                messages.success(request, f"Sub user '{username}' created successfully.")
+                messages.success(request, f"Operator '{username}' created successfully.")
                 return redirect('list_subusers')
             except Exception as e:
-                messages.error(request, f'Error creating sub user: {e}')
+                messages.error(request, f'Error creating operator: {e}')
 
     return render(request, 'Aapp/users/add_subusers.html', {
         'companies': companies,
@@ -110,7 +110,7 @@ def alter_subuser(request, subuser_id):
         subuser.role            = request.POST.get('role', subuser.role)
         subuser.user.save()
         subuser.save()
-        messages.success(request, 'Sub user updated successfully.')
+        messages.success(request, 'Operator updated successfully.')
         return redirect('list_subusers')
 
     return render(request, 'Aapp/users/alter_subusers.html', {'subuser': subuser})
@@ -155,13 +155,13 @@ def disable_subuser(request, subuser_id):
         reason = request.POST.get('reason', '')
         if action == 'disable':
             subuser.disable_permanently(reason)
-            messages.success(request, f"Sub user '{subuser.user.username}' disabled.")
+            messages.success(request, f"Operator '{subuser.user.username}' disabled.")
         elif action == 'suspend':
             subuser.suspend_for_24h(reason)
-            messages.success(request, f"Sub user '{subuser.user.username}' suspended for 24 hours.")
+            messages.success(request, f"Operator '{subuser.user.username}' suspended for 24 hours.")
         elif action == 'enable':
             subuser.enable_user(reason)
-            messages.success(request, f"Sub user '{subuser.user.username}' enabled.")
+            messages.success(request, f"Operator '{subuser.user.username}' enabled.")
         return redirect('list_subusers')
 
     return render(request, 'Aapp/users/disable_subusers.html', {'subuser': subuser})
@@ -198,3 +198,24 @@ def subuser_companies(request, subuser_id):
         'available': available,
         'assigned': assigned,
     })
+
+
+@login_required
+def delete_subuser(request, subuser_id):
+    associate = get_associate(request)
+    if not associate:
+        messages.error(request, 'Associate profile not found.')
+        return redirect('aapp_dashboard')
+
+    subuser = get_object_or_404(SubUser, pk=subuser_id, associate=associate)
+
+    if request.method == 'POST':
+        username = subuser.user.username
+        try:
+            delete_subuser_account(subuser)
+            messages.success(request, f"Operator '{username}' deleted.")
+        except Exception as e:
+            messages.error(request, f'Error deleting operator: {e}')
+        return redirect('list_subusers')
+
+    return render(request, 'Aapp/users/delete_subuser.html', {'subuser': subuser})

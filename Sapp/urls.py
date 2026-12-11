@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from Sapp.app import owners as owners_views
 from Sapp.app.audit_trail import audit_log_list, audit_log_detail
 urlpatterns = [
     # Renamed to sapp_* — 'login'/'logout'/'dashboard' collided with the
@@ -17,6 +18,10 @@ urlpatterns = [
     path('company/quick/', views.quick_company, name="quick_company"),
     path('company/alter/<int:company_id>/', views.alter_company, name="alter_company"),
     path('company/<int:company_id>/assign-owner/', views.assign_company_owner, name="assign_company_owner"),
+    path('owners/', owners_views.list_owners, name="list_owners"),
+    path('owners/<int:owner_id>/edit/', owners_views.edit_owner, name="edit_owner"),
+    path('owners/<int:owner_id>/toggle/', owners_views.toggle_owner, name="toggle_owner"),
+    path('owners/<int:owner_id>/reset-password/', owners_views.reset_owner_password, name="reset_owner_password"),
     path('company/shut/<int:company_id>/', views.shut_company, name="shut_company"),
     path('get_districts/<int:state_id>/', views.get_districts, name="get_districts"),
     
@@ -49,6 +54,8 @@ urlpatterns = [
     # License URLs
     path('license/issue/', views.issue_license, name="issue_license"),
     path('license/list/', views.list_licenses, name="list_licenses"),
+    path('operators/', views.list_company_operators, name="list_company_operators"),
+    path('operators/<int:operator_id>/toggle/', views.toggle_company_operator, name="toggle_company_operator"),
     path('license/alter/<int:license_id>/', views.alter_license, name="alter_license"),
     path('license/revoke-suspend/<int:license_id>/', views.revoke_suspend_license, name="revoke_suspend_license"),
 
@@ -56,3 +63,10 @@ urlpatterns = [
     path('audit/', audit_log_list, name="audit_log_list"),
     path('audit/<int:log_id>/', audit_log_detail, name="audit_log_detail"),
 ]
+
+# Custom error pages (revolution/error_views.py). Each URLconf needs its own: django-hosts
+# serves every subdomain from its own URLconf, which Django asks for handler400/403/404/500.
+handler400 = 'revolution.error_views.custom_400'
+handler403 = 'revolution.error_views.custom_403'
+handler404 = 'revolution.error_views.custom_404'
+handler500 = 'revolution.error_views.custom_500'

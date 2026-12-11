@@ -24,8 +24,8 @@
         <tbody>
           <tr><th style="width:140px;background:var(--c-bg);font-size:11px;color:var(--c-muted);text-transform:uppercase">Employee Code</th><td><strong>{{ emp.employeecode }}</strong></td></tr>
           <tr><th>Full Name</th><td>{{ emp.name }}</td></tr>
-          <tr><th>Father's Name</th><td>{{ emp.father_name|default:"—" }}</td></tr>
-          <tr><th>Date of Birth</th><td>{{ emp.date_of_birth|default:"—" }}</td></tr>
+          <tr><th>Father's Name</th><td>{{ emp.fathername|default:"—" }}</td></tr>
+          <tr><th>Date of Birth</th><td>{{ emp.dateofbirth|default:"—" }}</td></tr>
           <tr><th>Gender</th><td>{{ emp.gender|default:"—" }}</td></tr>
           <tr><th>Mobile</th><td>{{ emp.mobile|default:"—" }}</td></tr>
           <tr><th>Email</th><td>{{ emp.email|default:"—" }}</td></tr>
@@ -43,10 +43,10 @@
     <div class="card-body">
       <table class="data-table">
         <tbody>
-          <tr><th style="width:140px;background:var(--c-bg);font-size:11px;color:var(--c-muted);text-transform:uppercase">Designation</th><td>{{ emp.designation_name|default:"—" }}</td></tr>
-          <tr><th>Department</th><td>{{ emp.department_name|default:"—" }}</td></tr>
-          <tr><th>Branch</th><td>{{ emp.branch_name|default:"—" }}</td></tr>
-          <tr><th>Date of Joining</th><td>{{ emp.date_of_joining|default:"—" }}</td></tr>
+          <tr><th style="width:140px;background:var(--c-bg);font-size:11px;color:var(--c-muted);text-transform:uppercase">Designation</th><td>{{ emp.designationname|default:"—" }}</td></tr>
+          <tr><th>Department</th><td>{{ emp.departmentname|default:"—" }}</td></tr>
+          <tr><th>Branch</th><td>{{ emp.branchname|default:"—" }}</td></tr>
+          <tr><th>Date of Joining</th><td>{{ emp.dateofjoining|default:"—" }}</td></tr>
           <tr><th>Employment Type</th><td>{{ emp.employment_type|default:"—" }}</td></tr>
           <tr><th>Status</th><td>
             {% if emp.is_working %}

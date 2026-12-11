@@ -372,9 +372,9 @@ def list_epf_ecr(request):
         'cells': [f'{r.salary_month}/{r.salary_year}', r.total_members, r.total_epf_wages,
                   r.total_contribution, r.trrn or '—', r.get_filing_status_display()],
         'actions': [
-            {'url': reverse('alter_epf_ecr', args=[r.ecr_id]), 'label': 'Edit', 'css': 'edit'},
-            {'url': reverse('download_ecr_text', args=[r.ecr_id]), 'label': 'ECR .txt', 'css': 'download'},
-            {'url': reverse('download_epf_challan', args=[r.ecr_id]), 'label': 'Challan PDF', 'css': 'download'},
+            {'url': reverse('alter_epf_ecr', args=[r.ecr_id]), 'label': '', 'css': 'edit'},
+            {'url': reverse('download_ecr_text', args=[r.ecr_id]), 'label': '', 'css': 'downloadtxt'},
+            {'url': reverse('download_epf_challan', args=[r.ecr_id]), 'label': '', 'css': 'epfpdf'},
         ],
     } for r in records]
     return render(request, 'Aapp/generic/list.html', {
@@ -462,18 +462,12 @@ def add_epf_ecr(request):
     if request.method == 'POST':
         month = int(request.POST.get('salary_month'))
         year = int(request.POST.get('salary_year'))
-        if EpfMonthlyEcr.objects.filter(company=company, salary_month=month, salary_year=year).exists():
-            messages.error(request, f'An ECR for {month}/{year} already exists. Edit it instead.')
+        from Aapp.app.services import statutory_files as sf
+        try:
+            sf.create_epf_ecr(company, month, year, request.user)
+        except sf.StatutoryFileError as e:
+            messages.error(request, str(e))
             return redirect('list_epf_ecr')
-
-        totals = _compute_epf_ecr_totals(company, month, year)
-        if totals['total_members'] == 0:
-            messages.error(request, f'No EPF-enrolled employees with salary processed for {month}/{year}.')
-            return redirect('list_epf_ecr')
-
-        ecr = EpfMonthlyEcr(company=company, salary_month=month, salary_year=year,
-                             created_by=request.user, **totals)
-        ecr.save()
         messages.success(request, f'EPF ECR for {month}/{year} generated from salary sheet.')
         return redirect('list_epf_ecr')
 

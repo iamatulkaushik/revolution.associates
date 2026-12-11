@@ -9,7 +9,8 @@ Every query is scoped to request.owned_company. Writes need the
 """
 import re
 from decimal import Decimal
-from functools import wraps
+
+from revolution.statutory_rates import DESIGNATION_RATE_DEFAULTS
 
 from django import forms
 from django.contrib import messages
@@ -19,21 +20,16 @@ from django.utils import timezone
 
 from Aapp.app.branch_department import branch, department
 from Aapp.app.designation import designation
-from Capp.views import owner_required
+from Capp.access import capp_perm
+from Capp.audit import log_action
 from Sapp.app.company import Company
 
 IFSC_RE = re.compile(r'^[A-Z]{4}0[A-Z0-9]{6}$')
 
 
-def masters_required(view_func):
-    @wraps(view_func)
-    @owner_required
-    def _wrapped(request, *args, **kwargs):
-        if not request.owner_profile.can_manage_masters:
-            messages.error(request, 'You do not have permission to manage masters.')
-            return redirect('capp_dashboard')
-        return view_func(request, *args, **kwargs)
-    return _wrapped
+# Permission names come from Capp/access.py; the matrix decides per mode and role.
+masters_required = capp_perm('masters.edit')
+billing_required = capp_perm('billing.manage')
 
 
 def _style(form):
@@ -137,6 +133,10 @@ class DepartmentForm(forms.ModelForm):
 
 class DesignationForm(forms.ModelForm):
     REQUIRED = {'designationname', 'basicpay'}
+    # Zeroed when the designation is daily-wage (monthly pay is not used).
+    REGULAR_ONLY = ['basicpay', 'da', 'hra', 'medicalallowance', 'conveyance', 'lunchallowance', 'cca',
+                    'specialallowance', 'travelallowance', 'washingallowance', 'cycleallowance',
+                    'other1', 'other2']
 
     class Meta:
         model = designation
@@ -150,6 +150,13 @@ class DesignationForm(forms.ModelForm):
             if isinstance(f, forms.DecimalField) and name not in self.REQUIRED:
                 f.required = False
                 f.initial = Decimal('0')
+        if not self.instance.pk and not self.is_bound:   # new designation: pre-fill today's rates
+            for k, v in DESIGNATION_RATE_DEFAULTS.items():
+                self.initial.setdefault(k, v)
+        daily = (self.data.get('is_dailywage') in ('on', 'true', 'True', '1') if self.is_bound
+                 else bool(getattr(self.instance, 'is_dailywage', False)))
+        if daily:                                        # basic pay is not asked for daily-wage workers
+            self.fields['basicpay'].required = False
         _style(self)
 
     def clean(self):
@@ -157,6 +164,14 @@ class DesignationForm(forms.ModelForm):
         for name, f in self.fields.items():
             if isinstance(f, forms.DecimalField) and data.get(name) is None and name not in self.errors:
                 data[name] = Decimal('0')
+        if data.get('is_dailywage'):
+            for n in self.REGULAR_ONLY:
+                data[n] = Decimal('0')
+            self.errors.pop('basicpay', None)
+            if not data.get('dailywage'):
+                self.add_error('dailywage', 'Enter the daily wage rate.')
+        else:
+            data['dailywage'] = Decimal('0')
         nm = (data.get('designationname') or '').strip()
         if nm:
             qs = designation.objects.filter(company=self.company, designationname__iexact=nm,
@@ -179,6 +194,7 @@ def capp_company_details(request):
         obj.updated_at = timezone.now()
         obj.updated_by = request.user.username
         obj.save()
+        log_action(request, 'update', obj, 'company details and bank')
         messages.success(request, 'Company details saved.')
         return redirect('capp_company_details')
     return render(request, 'Capp/masters/form.html', {
@@ -191,30 +207,43 @@ def capp_company_details(request):
 
 # ── Generic CRUD plumbing ─────────────────────────────────────────────────────
 
-def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, pk):
+def _list(request, *, title, qs, columns, row, add_url, edit_name, delete_name, pk, extra=None):
     rows = [{'pk': getattr(o, pk), 'cells': row(o)} for o in qs]
     return render(request, 'Capp/masters/list.html', {
         'page_title': title, 'columns': columns, 'rows': rows, 'add_url': add_url,
-        'edit_name': edit_name, 'delete_name': delete_name,
+        'edit_name': edit_name, 'delete_name': delete_name, **(extra or {}),
     })
 
 
-def _edit(request, *, form_cls, instance, title, list_name, save):
+def _edit(request, *, form_cls, instance, title, list_name, save,
+          template='Capp/masters/form.html', groups=None, extra=None):
     company = request.owned_company
     form = form_cls(request.POST or None, instance=instance, company=company) \
         if form_cls is not CompanyDetailsForm else form_cls(request.POST or None, instance=instance)
     if request.method == 'POST' and form.is_valid():
-        save(form.save(commit=False))
+        obj = form.save(commit=False)
+        created = obj.pk is None
+        save(obj)
         form.save_m2m()
+        log_action(request, 'create' if created else 'update', obj, title)
         messages.success(request, f'{title} saved.')
         return redirect(list_name)
-    return render(request, 'Capp/masters/form.html', {
-        'form': form, 'page_title': title, 'cancel_url': list_name})
+    ctx = {'form': form, 'page_title': title, 'cancel_url': list_name, **(extra or {})}
+    if groups:   # card layout: [(card title, hint, [(field name, label)])]
+        used = {n for g in groups for n, _ in g[2]}
+        cards = [{'title': g[0], 'hint': g[1], 'mode': (g[3] if len(g) > 3 else ''),
+                  'rows': [{'bf': form[n], 'label': lbl} for n, lbl in g[2]]} for g in groups]
+        rest = [{'bf': f, 'label': f.label} for f in form if f.name not in used]
+        if rest:
+            cards.append({'title': 'Other', 'hint': '', 'rows': rest})
+        ctx['cards'] = cards
+    return render(request, template, ctx)
 
 
 def _delete(request, *, obj, label, list_name, remover=None):
     if request.method == 'POST':
         try:
+            log_action(request, 'delete', obj, label)
             remover(obj) if remover else obj.delete()
             messages.success(request, f'{label} deleted.')
         except ProtectedError:
@@ -295,16 +324,84 @@ def capp_department_delete(request, pk):
 
 # ── Designation ───────────────────────────────────────────────────────────────
 
+def _zero_rate_designations(company):
+    return designation.objects.filter(company=company, is_deleted=False, ed_epf_per=0, er_epf_per=0,
+                                      ed_esi_per=0, er_esi_per=0)
+
+
 @masters_required
 def capp_designation_list(request):
     qs = designation.objects.filter(company=request.owned_company, is_deleted=False) \
         .order_by('designationname')
+    n_zero = _zero_rate_designations(request.owned_company).count()
     return _list(request, title='Designations', qs=qs, pk='designationid',
                  columns=['Designation', 'Daily wage?', 'Basic', 'HRA', 'DA', 'Active'],
                  row=lambda d: [d.designationname, 'Yes' if d.is_dailywage else 'No',
                                 d.basicpay, d.hra, d.da, 'Yes' if d.is_active else 'No'],
                  add_url='capp_designation_add', edit_name='capp_designation_edit',
-                 delete_name='capp_designation_delete')
+                 delete_name='capp_designation_delete',
+                 extra={'notice': (f'{n_zero} designation(s) have 0% EPF and ESI. Payslips for their employees '
+                                   f'show no EPF/ESI deduction, while the ECR and challan still compute them.')
+                        if n_zero else '',
+                        'notice_action': 'capp_designation_apply_rates',
+                        'notice_label': 'Apply current statutory rates to these'})
+
+
+@masters_required
+def capp_designation_apply_rates(request):
+    """POST: give every designation whose EPF and ESI percentages are all 0 today's statutory rates."""
+    if request.method != 'POST':
+        return redirect('capp_designation_list')
+    n = 0
+    for d in _zero_rate_designations(request.owned_company):
+        for k, v in DESIGNATION_RATE_DEFAULTS.items():
+            setattr(d, k, v)
+        d.save()
+        n += 1
+    log_action(request, 'apply_statutory_rates', None, f'{n} designations')
+    messages.success(request, f'Statutory rates applied to {n} designation(s).')
+    return redirect('capp_designation_list')
+
+
+def _inr(x):
+    return f'{int(x):,}'
+
+
+def designation_cards():
+    """Card spec for the designation form. Built per request so the hints show today's ceilings.
+    A 4th item 'regular' / 'daily' makes the card show only for that wage type."""
+    from revolution.statutory_rates import (ESI_WAGE_CEILING, ESI_WAGE_CEILING_DISABLED,
+                                            haryana_lwf_cap, pf_wage_ceiling)
+    pf, lwf = pf_wage_ceiling(), haryana_lwf_cap()
+    return [
+        ('Basic details', 'Name and wage type. Tick Daily wage for workers paid per day.', [
+            ('designationname', 'Designation name'), ('is_active', 'Active'),
+            ('is_dailywage', 'Daily wage')]),
+        ('Daily wage', 'Rate per day.', [('dailywage', 'Daily wage rate')], 'daily'),
+        ('Monthly pay', 'Basic, D.A. and HRA.', [
+            ('basicpay', 'Basic pay'), ('da', 'D.A.'), ('hra', 'HRA')], 'regular'),
+        ('Minimum wage', 'Statutory rates used in Form X.', [
+            ('min_wage_basic', 'Minimum wage - basic'), ('min_wage_da', 'Minimum wage - D.A.')]),
+        ('Allowances', 'Fixed monthly amounts.', [
+            ('medicalallowance', 'Medical'), ('conveyance', 'Conveyance'), ('lunchallowance', 'Lunch'),
+            ('cca', 'CCA'), ('specialallowance', 'Special'), ('travelallowance', 'Travel'),
+            ('washingallowance', 'Washing'), ('cycleallowance', 'Cycle'),
+            ('other1', 'Other 1'), ('other2', 'Other 2')], 'regular'),
+        ('Employee deductions',
+         f'Rates are pre-filled. EPF ceiling Rs {_inr(pf)}. ESI ceiling Rs {_inr(ESI_WAGE_CEILING)} '
+         f'(Rs {_inr(ESI_WAGE_CEILING_DISABLED)} for persons with disabilities). '
+         f'Labour welfare 0.2% of wages, max Rs {_inr(lwf)}.', [
+            ('ed_epf_per', 'EPF %'), ('ed_epf_amount', 'EPF amount'),
+            ('ed_esi_per', 'ESI %'), ('ed_esi_amount', 'ESI amount'),
+            ('ed_labourwelfare_per', 'Labour welfare %'), ('ed_labourwelfare_amount', 'Labour welfare amount'),
+            ('ed_professionaltax', 'Professional tax'), ('ed_income_tax', 'Income tax')]),
+        ('Employer contributions',
+         f'EPF 13% = 12% (EPF 3.67 + EPS 8.33) + 1% admin and EDLI. ESI 3.25%. '
+         f'Labour welfare 0.4% of wages, max Rs {_inr(lwf * 2)}.', [
+            ('er_epf_per', 'EPF %'), ('er_epf_amount', 'EPF amount'),
+            ('er_esi_per', 'ESI %'), ('er_esi_amount', 'ESI amount'),
+            ('er_labourwelfare_per', 'Labour welfare %'), ('er_labourwelfare_amount', 'Labour welfare amount')]),
+    ]
 
 
 @masters_required
@@ -320,7 +417,11 @@ def capp_designation_edit(request, pk=None):
         o.save()
     return _edit(request, form_cls=DesignationForm, instance=inst,
                  title='Edit Designation' if pk else 'Add Designation',
-                 list_name='capp_designation_list', save=save)
+                 list_name='capp_designation_list', save=save,
+                 template='Capp/masters/card_form.html', groups=designation_cards(),
+                 extra={'toggle_switch': 'is_dailywage',
+                        'fill_label': 'Apply current statutory rates',
+                        'fill_values': {k: str(v) for k, v in DESIGNATION_RATE_DEFAULTS.items()}})
 
 
 @masters_required

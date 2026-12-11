@@ -61,6 +61,9 @@ class CompanyOwnerProfile(models.Model):
     def __str__(self):
         return f'{self.user.get_full_name() or self.user.username} — {self.company.company_name}'
 
+    def get_status_display(self):
+        return 'Active' if self.can_access_system() else 'Suspended'
+
     def can_access_system(self):
         return self.is_active and self.user.is_active
 
@@ -82,3 +85,6 @@ class CompanyOwnerProfile(models.Model):
 # Company imported via ForeignKey string reference above
 
 from Capp.billing_models import *  # noqa: F401,F403
+from Capp.foundation.models import *   # noqa: F401,F403  (FOUNDATION track)
+from Capp.entry.models import *   # noqa: F401,F403  (ENTRY track)
+from Capp.direct.models import *  # noqa: F401,F403  (DIRECT track)

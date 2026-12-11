@@ -1,0 +1,12 @@
+{% extends 'Aapp/base.html' %}
+{% block title %}Delete Operator{% endblock %}
+{% block content %}
+<div class="main-content"><div class="container">
+  <h2>Delete Operator — {{ subuser.user.username }}</h2><hr>
+  <p>This permanently removes the operator login. This cannot be undone.</p>
+  <form method="post">{% csrf_token %}
+    <button type="submit" class="button">Confirm Delete</button>
+    <a href="{% url 'list_subusers' %}" class="button">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

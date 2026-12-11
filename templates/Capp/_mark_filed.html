@@ -1,0 +1,5 @@
+<form method="post" action="{% url 'capp_dir_compliance_filed' item.pk %}" style="display:flex;gap:6px;align-items:center">
+  {% csrf_token %}
+  <input type="text" name="ack" placeholder="Ack no. (optional)" style="width:130px" maxlength="100">
+  <button class="button" type="submit">Mark filed</button>
+</form>

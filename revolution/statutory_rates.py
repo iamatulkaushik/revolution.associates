@@ -71,3 +71,19 @@ def haryana_lwf(wages, month=None, year=None):
     emp = emp_raw.quantize(one, rounding=ROUND_HALF_UP)
     empr = min(emp_raw * 2, cap * 2).quantize(one, rounding=ROUND_HALF_UP)
     return emp, empr
+
+# ---------------------------------------------------------------------------
+# Rates used to pre-fill a designation (percent of wages). Verified Dec 2026.
+#   EPF  employee 12%; employer 12% (EPF 3.67 + EPS 8.33) + 1% admin & EDLI = 13%
+#   ESI  employee 0.75%, employer 3.25%; ceiling Rs 21,000 (Rs 25,000 persons with disabilities)
+#        (ESI ceiling notification of 20-Nov-2026; rates unchanged since 1-Jul-2019)
+#   LWF  Haryana: employee 0.2% (max Rs 35), employer 2x = 0.4% (max Rs 70), from 1-Jan-2026
+# ---------------------------------------------------------------------------
+ESI_WAGE_CEILING = Decimal('21000')
+ESI_WAGE_CEILING_DISABLED = Decimal('25000')
+
+DESIGNATION_RATE_DEFAULTS = {
+    'ed_epf_per': Decimal('12.00'), 'er_epf_per': Decimal('13.00'),
+    'ed_esi_per': Decimal('0.75'), 'er_esi_per': Decimal('3.25'),
+    'ed_labourwelfare_per': Decimal('0.20'), 'er_labourwelfare_per': Decimal('0.40'),
+}

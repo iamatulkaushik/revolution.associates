@@ -445,8 +445,6 @@ def list_bonus_returns(request):
     })
 
 
-@login_required
-@require_feature("bonus_act")
 def _compute_bonus_return_totals(company, year):
     from decimal import Decimal
     from Aapp.app.salary_processing import salary_slip

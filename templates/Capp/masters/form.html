@@ -9,6 +9,10 @@
     <br>Name, PAN, plan, state and district are changed by your associate.
   </p>
   {% endif %}
+  {% if template_url %}
+  <p><a href="{{ template_url }}" id="tpl-link" class="button">{{ template_label }}</a>
+    {% if template_period %}<span class="text-muted text-sm">&nbsp;for the month and year selected below</span>{% endif %}</p>
+  {% endif %}
   <form method="post"{% if multipart %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -21,7 +25,12 @@
     </div>
     {% endfor %}
     <button type="submit" class="button">Save</button>
-    <a href="{% url cancel_url %}" class="button">Cancel</a>
+    <a href="{% if cancel_href %}{{ cancel_href }}{% else %}{% url cancel_url %}{% endif %}" class="button">Cancel</a>
   </form>
+  {% if template_period %}<script>
+  (function(){var a=document.getElementById('tpl-link'),m=document.getElementById('id_month'),y=document.getElementById('id_year');
+  function s(){a.href="{{ template_url }}?month="+encodeURIComponent(m.value)+"&year="+encodeURIComponent(y.value);}
+  if(a&&m&&y){m.addEventListener('input',s);y.addEventListener('input',s);s();}})();
+  </script>{% endif %}
 </div></div>
 {% endblock %}

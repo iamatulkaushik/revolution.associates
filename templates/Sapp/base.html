@@ -85,6 +85,17 @@
           </ul>
         </li>
 
+        <li class="nav-item" id="nav-owners">
+          <button class="nav-link statuary" onclick="toggleNav('nav-owners')" aria-expanded="false">
+            <span class="nav-label">Company Owners</span>
+            <span class="nav-chevron">&#9658;</span>
+          </button>
+          <ul class="nav-sub">
+            <li><a href="{% url 'list_owners' %}" class="nav-link">All Owners</a></li>
+            <li><a href="{% url 'list_company_operators' %}" class="nav-link">All Operators</a></li>
+          </ul>
+        </li>
+
         <li class="nav-item" id="nav-licenses">
           <button class="nav-link statuary" onclick="toggleNav('nav-licenses')" aria-expanded="false">
             <span class="nav-label">Licenses</span>

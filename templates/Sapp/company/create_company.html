@@ -34,6 +34,10 @@ document.addEventListener('DOMContentLoaded', loadDistricts);
 
 {% endblock %}
 {% block content %}
+{% if form.errors %}<div class="messages-container"><div class="message-alert message-error" role="alert">
+  Please fix the following:{{ form.non_field_errors }}
+  {% for f in form %}{% for e in f.errors %}<div>{{ f.label }}: {{ e }}</div>{% endfor %}{% endfor %}
+</div></div>{% endif %}
 {% if messages %}
 <div class="messages-container">
 {% for message in messages %}
@@ -157,6 +161,11 @@ document.addEventListener('DOMContentLoaded', loadDistricts);
                 <label for="id_plan">Plan *</label>
                 {{form.plan}}
                 {{form.plan.errors}}
+            </div>
+            <div class="form-group">
+                <label for="id_management_mode">Management mode *</label>
+                {{form.management_mode}}
+                {{form.management_mode.errors}}
             </div>
         </div>
         <div class="form-group">

@@ -38,8 +38,8 @@
             <td>{{ company.email1 }}</td>
             <td>{{ company.start_date }}</td>
             <td>
-                <a href="{% url 'alter_company' company.company_id %}" title="Company Basics Update" class="button edit"></a>
-                <a href="{% url 'shut_company' company.company_id %}" title="Mark Inactive" class="button inactive"></a>
+                <a href="{% url 'alter_company' company.company_id %}" title="Company Basics Update" class="company edit"></a>
+                <a href="{% url 'shut_company' company.company_id %}" title="Mark Inactive" class="company inactive"></a>
             </td>
         </tr>
         {% endfor %}

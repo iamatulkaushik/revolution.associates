@@ -1,0 +1,36 @@
+{% extends "Sapp/base.html" %}
+{% block title %}Company Owners{% endblock %}
+{% block content %}
+{% if messages %}<div class="messages-container">{% for message in messages %}
+<div class="message-alert {% if message.tags == 'error' %}message-error{% elif message.tags == 'warning' %}message-warning{% else %}message-success{% endif %}" role="alert">{{ message }}</div>{% endfor %}</div>{% endif %}
+<h2>Company Owners</h2>
+<form method="get" style="margin-bottom:16px">
+  <input type="text" name="q" value="{{ q }}" placeholder="Username, company, mobile or email" class="form-control" style="max-width:320px;display:inline-block">
+  <button class="button btn-primary">Search</button>
+</form>
+<table class="data-table"><thead><tr>
+  <th>Company</th><th>Owner</th><th>Mobile</th><th>Status</th><th>Last login</th><th>Operators</th><th>Actions</th></tr></thead><tbody>
+{% for r in rows %}<tr>
+  <td>{{ r.o.company.company_name }}</td>
+  <td>{{ r.o.user.username }}{% if r.o.user.get_full_name %}<br><small>{{ r.o.user.get_full_name }}</small>{% endif %}</td>
+  <td>{{ r.o.mobile|default:"—" }}</td>
+  <td>{{ r.status }}</td>
+  <td>{{ r.o.user.last_login|date:"d-m-Y H:i"|default:"never" }}</td>
+  <td>{{ r.operators }} active</td>
+  <td>
+    <a href="{% url 'edit_owner' r.o.pk %}" class="edit">Edit</a> ·
+    <a href="{% url 'reset_owner_password' r.o.pk %}">Reset password</a> ·
+    <form method="post" action="{% url 'toggle_owner' r.o.pk %}" style="display:inline">{% csrf_token %}
+      <button class="button" onclick="return confirm('{% if r.o.is_active %}Suspend{% else %}Enable{% endif %} this owner?')">{% if r.o.is_active %}Suspend{% else %}Enable{% endif %}</button></form>
+  </td></tr>
+{% empty %}<tr><td colspan="7">No owners found.</td></tr>{% endfor %}
+</tbody></table>
+
+<h3 style="margin-top:28px">Companies without an owner</h3>
+{% if without_owner %}
+<table class="data-table"><thead><tr><th>Company</th><th>Mode</th><th></th></tr></thead><tbody>
+{% for c in without_owner %}<tr><td>{{ c.company_name }}</td><td>{{ c.get_management_mode_display }}</td>
+  <td><a class="button btn-primary" href="{% url 'alter_company' c.company_id %}#ownerForm">Assign owner</a></td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="text-muted">Every company has an owner.</p>{% endif %}
+{% endblock %}

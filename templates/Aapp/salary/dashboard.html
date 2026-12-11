@@ -66,7 +66,7 @@
             {% elif batch.status == 'PAID' %}<span class="badge badge-success">Paid</span>
             {% else %}<span class="badge badge-muted">Draft</span>{% endif %}
           </td>
-          <td><a href="{% url 'view_salary_batch' batch.id %}" class="action-edit">View</a></td>
+          <td><a href="{% url 'view_salary_batch' batch.id %}" class="edit" title="View processed batch"></a></td>
         </tr>
         {% endfor %}
       </tbody>

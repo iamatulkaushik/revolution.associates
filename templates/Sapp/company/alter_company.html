@@ -34,6 +34,10 @@
 
 {% endblock %}
 {% block content %}
+{% if form.errors %}<div class="messages-container"><div class="message-alert message-error" role="alert">
+  Please fix the following:{{ form.non_field_errors }}
+  {% for f in form %}{% for e in f.errors %}<div>{{ f.label }}: {{ e }}</div>{% endfor %}{% endfor %}
+</div></div>{% endif %}
 {% if messages %}
 <div class="messages-container">
   {% for message in messages %}
@@ -153,6 +157,9 @@
         <label>Plan</label>
         {{form.plan}}
         {{form.plan.errors}}
+        <label for="id_management_mode">Management mode *</label>
+        {{form.management_mode}}
+        {{form.management_mode.errors}}
       </div>
     </div>
     <button type="submit" class="button btn-primary">Update Company</button>
@@ -164,8 +171,8 @@
   {% if current_owner %}
   <p class="text-muted">
     Current owner: <strong>{{ current_owner.user.username }}</strong>
-    (Owner ID: {{ current_owner.owner_id }}) —
-    {{ current_owner.get_status_display }}
+    — {{ current_owner.get_status_display }}.
+    <a href="{% url 'edit_owner' current_owner.pk %}">Edit access, reset password</a>
   </p>
   {% else %}
   <p class="text-muted">No owner assigned yet.</p>
@@ -198,11 +205,6 @@
     </div>
 
     <div class="form-row">
-      <div class="form-group">
-        <label>Owner ID</label>
-        <input type="text" name="owner_id" value="{{ current_owner.owner_id|default:'' }}"
-          placeholder="Auto-generated if blank">
-      </div>
       <div class="form-group">
         <label>Mobile</label>
         <input type="text" name="mobile" value="{{ current_owner.mobile|default:'' }}">

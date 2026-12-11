@@ -24,6 +24,7 @@ from django.forms import ModelForm
 from django.forms.widgets import Select, NumberInput, Textarea
 
 from Aapp.app.employee import employee as employee_model
+from Aapp.app.increment import Increment  # noqa: F401  (registers Aapp.Increment before ArrearForm is built)
 from Sapp.app.company import Company
 
 

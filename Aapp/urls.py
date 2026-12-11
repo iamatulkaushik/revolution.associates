@@ -13,7 +13,7 @@ from Sapp.app.company import (
 )
 from Aapp.app.subuser import (
     list_subusers, add_subuser, alter_subuser, reset_subuser_password,
-    disable_subuser, subuser_companies,
+    disable_subuser, subuser_companies, delete_subuser,
 )
 from Aapp.app.employee import (
     list_employee, create_employee, alter_employee, disable_employee, retire_employee,
@@ -272,6 +272,7 @@ urlpatterns = [
     path('subusers/reset-password/<int:subuser_id>/', reset_subuser_password, name='reset_subuser_password'),
     path('subusers/disable/<int:subuser_id>/', disable_subuser, name='disable_subuser'),
     path('subusers/companies/<int:subuser_id>/', subuser_companies, name='subuser_companies'),
+    path('subusers/delete/<int:subuser_id>/', delete_subuser, name='delete_subuser_aapp'),
 
     # ── Employees ─────────────────────────────────────────────────────────────
     path('employees/', list_employee, name='list_employee'),
@@ -640,3 +641,10 @@ urlpatterns = [
     path('income-tax/investment-declaration/<int:profile_id>/download/', download_investment_declaration, name='download_investment_declaration'),
     path('income-tax/form24q-export/<str:financial_year>/download/', download_form24q_export, name='download_form24q_export'),
 ]
+
+# Custom error pages (revolution/error_views.py). Each URLconf needs its own: django-hosts
+# serves every subdomain from its own URLconf, which Django asks for handler400/403/404/500.
+handler400 = 'revolution.error_views.custom_400'
+handler403 = 'revolution.error_views.custom_403'
+handler404 = 'revolution.error_views.custom_404'
+handler500 = 'revolution.error_views.custom_500'

@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 
 from Aapp.app.branch_department import department
 from Aapp.app.designation import designation
+from revolution.statutory_rates import DESIGNATION_RATE_DEFAULTS
 from Aapp.app.employee import employee
 from Capp.billing_models import ClientEmployee
 
@@ -160,6 +161,8 @@ def parse(sheets, company):
                             e[f] = t.upper() if f == 'ifsc' else t
         notes.append(f'IFSC/mobile/address also read from sheet "{name}".')
 
+    from revolution.app.plan_limits import remaining
+    room = remaining(company)                  # None = unlimited
     out, seen = [], set()
     for idx, r in enumerate(sheets[master][hdr + 1:], start=hdr + 2):
         def cell(f):
@@ -221,6 +224,12 @@ def parse(sheets, company):
             if val and employee.objects.filter(**{field: val}).exclude(
                     pk=getattr(ex_emp, 'pk', None)).exists():
                 issues.append(f'{label} already registered to another employee.')
+        # Plan limit: only NEW employees use up room; updates are always allowed.
+        if action == 'create' and not issues and room is not None:
+            if room <= 0:
+                issues.append('Plan limit reached: upgrade the plan to add more employees.')
+            else:
+                room -= 1
         out.append({'row': idx, 'code': code, 'name': d['name'], 'action': action,
                     'issues': issues, 'data': d})
     return out, notes
@@ -245,6 +254,7 @@ def apply(rows, company, branch, user, gender='Male', client=None):
                 if not desig:
                     zero = {f.name: Decimal('0') for f in designation._meta.fields
                             if f.get_internal_type() == 'DecimalField' and not f.has_default()}
+                    zero.update(DESIGNATION_RATE_DEFAULTS)     # EPF 12/13, ESI 0.75/3.25, LWF 0.2/0.4
                     zero.update(basicpay=d['basic'], hra=d['hra'], other1=d['other'])
                     desig = designation.objects.create(
                         company=company, designationname=d['designation'],

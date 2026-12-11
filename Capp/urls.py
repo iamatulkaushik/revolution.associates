@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from Capp.views import (
     capp_login, capp_logout, capp_dashboard,
     capp_password_reset_request, capp_password_reset_confirm,
@@ -30,11 +30,14 @@ from Capp.invoice_views import (
     capp_invoice_action, capp_invoice_download,
 )
 from Capp.import_views import capp_import_employees
+from Capp.foundation.views import (
+    capp_operator_list, capp_operator_edit, capp_operator_toggle, capp_audit_list,
+)
 from Capp.masters import (
     capp_company_details,
     capp_branch_list, capp_branch_edit, capp_branch_delete,
     capp_department_list, capp_department_edit, capp_department_delete,
-    capp_designation_list, capp_designation_edit, capp_designation_delete,
+    capp_designation_list, capp_designation_edit, capp_designation_delete, capp_designation_apply_rates,
 )
 
 urlpatterns = [
@@ -95,6 +98,7 @@ urlpatterns = [
     path('masters/departments/<int:pk>/delete/', capp_department_delete, name='capp_department_delete'),
     path('masters/designations/', capp_designation_list, name='capp_designation_list'),
     path('masters/designations/add/', capp_designation_edit, name='capp_designation_add'),
+    path('masters/designations/apply-rates/', capp_designation_apply_rates, name='capp_designation_apply_rates'),
     path('masters/designations/<int:pk>/edit/', capp_designation_edit, name='capp_designation_edit'),
     path('masters/designations/<int:pk>/delete/', capp_designation_delete, name='capp_designation_delete'),
     path('masters/bank-formats/', capp_bankformat_list, name='capp_bankformat_list'),
@@ -116,4 +120,18 @@ urlpatterns = [
     path('billing/invoices/<int:pk>/do/<str:action>/', capp_invoice_action, name='capp_invoice_action'),
     path('billing/invoices/<int:pk>/download/<str:fmt>/', capp_invoice_download, name='capp_invoice_download'),
     path('masters/import/employees/', capp_import_employees, name='capp_import_employees'),
+    path('', include('Capp.entry.urls')),    # ENTRY track
+    path('', include('Capp.direct.urls')),   # DIRECT track
+    path('admin-tools/operators/', capp_operator_list, name='capp_operator_list'),
+    path('admin-tools/operators/add/', capp_operator_edit, name='capp_operator_add'),
+    path('admin-tools/operators/<int:pk>/edit/', capp_operator_edit, name='capp_operator_edit'),
+    path('admin-tools/operators/<int:pk>/toggle/', capp_operator_toggle, name='capp_operator_toggle'),
+    path('admin-tools/audit/', capp_audit_list, name='capp_audit_list'),
 ]
+
+# Custom error pages (revolution/error_views.py). Each URLconf needs its own: django-hosts
+# serves every subdomain from its own URLconf, which Django asks for handler400/403/404/500.
+handler400 = 'revolution.error_views.custom_400'
+handler403 = 'revolution.error_views.custom_403'
+handler404 = 'revolution.error_views.custom_404'
+handler500 = 'revolution.error_views.custom_500'

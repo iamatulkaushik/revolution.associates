@@ -1,5 +1,5 @@
 {% extends 'Aapp/base.html' %}
-{% block title %}Add Sub User{% endblock %}
+{% block title %}Add Operator{% endblock %}
 {% load static %}
 {% block content %}
 <div class="main-content">
@@ -11,10 +11,10 @@
         {% endif %}
 
         <div class="quickupdate" style="max-width:600px;">
-            <h2>Add Sub User</h2><hr>
+            <h2>Add Operator</h2><hr>
 
             <p style="margin-bottom:12px;">
-                License allows <strong>{{ limit }}</strong> sub user{{ limit|pluralize }}.
+                License allows <strong>{{ limit }}</strong> operator{{ limit|pluralize }}.
                 Currently using <strong>{{ current }}</strong>.
             </p>
 
@@ -22,7 +22,7 @@
             <div class="message-alert message-error">
                 Sub user limit of <strong>{{ limit }}</strong> reached. Upgrade your license to add more.
             </div>
-            <a href="{% url 'list_subusers' %}" class="button">Back to Sub Users</a>
+            <a href="{% url 'list_subusers' %}" class="button">Back to Operators</a>
 
             {% else %}
             <form method="post">
@@ -73,7 +73,7 @@
                     </tbody>
                 </table>
                 <br>
-                <button type="submit" class="button">Create Sub User</button>
+                <button type="submit" class="button">Create Operator</button>
                 <a href="{% url 'list_subusers' %}" class="button" style="margin-left:10px;">Cancel</a>
             </form>
             {% endif %}
